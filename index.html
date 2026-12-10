@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SockerGram</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-main: #0e1621;
+            --bg-sidebar: #17212b;
+            --bg-panel: #182533;
+            --bg-hover: #202b36;
+            --bg-active: #2b5278;
+            --accent: #3390ec;
+            --text-main: #ffffff;
+            --text-muted: #7f91a4;
+            --border-color: #101921;
+            --msg-out: #2b5278;
+            --msg-in: #182533;
+            --card-bg: #ffffff;
+            --danger: #e53935;
+            --gold: #FFD700;
+            --purple: #9c27b0;
+            --blue: #2196f3;
+        }
+
+        body.light-theme {
+            --bg-main: #e6ebee;
+            --bg-sidebar: #ffffff;
+            --bg-panel: #f4f4f5;
+            --bg-hover: #f0f0f0;
+            --bg-active: #e3f2fd;
+            --text-main: #000000;
+            --text-muted: #707579;
+            --border-color: #e1e1e1;
+            --msg-out: #effdde;
+            --msg-in: #ffffff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-main); color: var(--text-main); height: 100vh; height: 100dvh; overflow: hidden; display: flex; transition: background 0.3s; position: relative; }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+
+        /* --- АНИМАЦИИ --- */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        
+        .glow-rare { box-shadow: 0 0 10px var(--blue), inset 0 0 10px rgba(33, 150, 243, 0.3); border: 1px solid var(--blue); }
+        .glow-epic { box-shadow: 0 0 15px var(--purple), inset 0 0 10px rgba(156, 39, 176, 0.4); border: 1px solid var(--purple); }
+        .glow-legendary { box-shadow: 0 0 20px var(--gold), inset 0 0 10px rgba(255, 215, 0, 0.5); border: 1px solid var(--gold); animation: pulseGold 2s infinite; }
+        @keyframes pulseGold { 0% { box-shadow: 0 0 10px var(--gold); } 50% { box-shadow: 0 0 25px var(--gold); } 100% { box-shadow: 0 0 10px var(--gold); } }
+
+        /* --- ЭКРАН АВТОРИЗАЦИИ --- */
+        .auth-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-main); display: flex; justify-content: center; align-items: center; z-index: 5000; transition: opacity 0.3s; }
+        .auth-box { background: var(--bg-sidebar); padding: 30px; border-radius: 16px; width: 100%; max-width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); text-align: center; }
+        .auth-logo { width: 80px; height: 80px; border-radius: 50%; margin-bottom: 20px; object-fit: cover; background: var(--accent); display: inline-flex; justify-content: center; align-items: center; font-size: 40px; color: white;}
+        .auth-title { font-size: 24px; margin-bottom: 20px; font-weight: bold; }
+        .auth-input { width: 100%; padding: 14px; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-main); margin-bottom: 15px; font-size: 16px; outline:none;}
+        .auth-input:focus { border-color: var(--accent); }
+        .auth-btn { width: 100%; padding: 14px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+        .auth-link { color: var(--accent); cursor: pointer; font-size: 14px; text-decoration: underline; }
+        .error-msg { color: var(--danger); font-size: 14px; margin-bottom: 10px; display: none; }
+
+        /* --- ОСНОВНЫЕ ПАНЕЛИ --- */
+        .sidebar { width: 380px; min-width: 320px; background-color: var(--bg-sidebar); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; height: 100%; transition: transform 0.3s ease; z-index: 10; }
+        .chat-area { flex: 1; display: flex; flex-direction: column; background-color: var(--bg-main); position: relative; background-image: radial-gradient(circle at 50% 50%, #132130 0%, #0e1621 100%); transition: transform 0.3s ease; }
+        .right-sidebar { width: 380px; background-color: var(--bg-sidebar); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; height: 100%; position: absolute; right: 0; top: 0; transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 20; box-shadow: -5px 0 15px rgba(0,0,0,0.2); }
+        .right-sidebar.open { transform: translateX(0); }
+
+        /* --- ШАПКА --- */
+        .header { height: 60px; padding: 0 15px; display: flex; align-items: center; gap: 15px; border-bottom: 1px solid var(--border-color); background: var(--bg-sidebar); }
+        .menu-btn { cursor: pointer; color: var(--text-muted); font-size: 20px; transition: 0.2s; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+        .menu-btn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+        /* --- СПИСОК ЧАТОВ --- */
+        .chat-list { flex: 1; overflow-y: auto; padding: 5px 0; }
+        .chat-item { display: flex; padding: 10px 15px; cursor: pointer; transition: background 0.2s; position: relative; align-items: center; animation: slideUp 0.3s ease-out; }
+        .chat-item:hover { background: var(--bg-hover); }
+        .chat-item.active { background: var(--bg-active); }
+        .avatar { width: 54px; height: 54px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: bold; color: #fff; margin-right: 12px; flex-shrink: 0; position: relative; overflow: hidden; }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .major-ring { border: 2px solid var(--gold); box-shadow: 0 0 8px rgba(255, 215, 0, 0.6); }
+        /* Значок Мажора (Корона) */
+        .major-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg, var(--gold), #FFA500); color: #000; font-size: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.3); margin-left: 5px; border: 1px solid #fff; flex-shrink: 0; }
+
+        .chat-info { flex: 1; overflow: hidden; }
+        .chat-top { display: flex; justify-content: space-between; margin-bottom: 4px; align-items: center; }
+        .chat-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
+        .chat-time { font-size: 12px; color: var(--text-muted); }
+        .chat-bottom { display: flex; justify-content: space-between; align-items: center; }
+        .chat-preview { font-size: 14px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .badge { background: var(--accent); color: #fff; font-size: 12px; font-weight: bold; padding: 2px 7px; border-radius: 10px; }
+
+        /* --- ОКНО ЧАТА --- */
+        .chat-header { height: 60px; padding: 0 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); background: rgba(23, 33, 43, 0.9); backdrop-filter: blur(10px); z-index: 10; cursor: pointer; }
+        .chat-header-info { display: flex; align-items: center; gap: 15px; }
+        .chat-header-name { font-weight: 600; font-size: 16px; display: flex; align-items: center; }
+        .chat-header-status { font-size: 13px; color: var(--accent); }
+        .chat-actions { display: flex; gap: 20px; color: var(--text-muted); font-size: 18px; }
+        
+        .messages-container { flex: 1; padding: 20px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .message { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 15px; line-height: 1.4; position: relative; word-wrap: break-word; animation: fadeIn 0.2s ease-out; }
+        .message.incoming { background: var(--msg-in); align-self: flex-start; border-bottom-left-radius: 4px; }
+        .message.outgoing { background: var(--msg-out); align-self: flex-end; border-bottom-right-radius: 4px; }
+        .msg-time { font-size: 11px; color: rgba(255,255,255,0.5); float: right; margin: 5px 0 0 10px; }
+
+        .input-area { padding: 15px; display: flex; align-items: center; gap: 10px; background: var(--bg-sidebar); border-top: 1px solid var(--border-color); padding-bottom: max(15px, env(safe-area-inset-bottom)); }
+        .input-box { flex: 1; background: var(--bg-main); border-radius: 20px; padding: 10px 15px; display: flex; align-items: center; }
+        .input-box input { background: transparent; border: none; outline: none; color: var(--text-main); width: 100%; font-size: 15px; }
+
+        /* --- ПРОФИЛЬ --- */
+        .profile-header { height: 60px; display: flex; align-items: center; padding: 0 15px; border-bottom: 1px solid var(--border-color); justify-content: space-between; background: var(--bg-sidebar); }
+        .profile-info-top { padding: 20px; text-align: center; display: flex; flex-direction: column; align-items: center; animation: slideUp 0.4s ease-out; }
+        .profile-avatar { width: 90px; height: 90px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: bold; color: #fff; margin-bottom: 10px; overflow: hidden; }
+        .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .profile-name { font-size: 20px; font-weight: 600; margin-bottom: 5px; display: flex; align-items: center; justify-content: center; }
+        .profile-status { color: var(--text-muted); font-size: 14px; }
+
+        .profile-tabs { display: flex; justify-content: space-around; border-bottom: 1px solid var(--border-color); padding: 0 10px; }
+        .profile-tab { padding: 15px 10px; color: var(--text-muted); cursor: pointer; font-size: 14px; font-weight: 500; position: relative; transition: 0.2s; }
+        .profile-tab.active { color: var(--accent); }
+        .profile-tab.active::after { content: ''; position: absolute; bottom: 0; left: 10%; width: 80%; height: 2px; background: var(--accent); border-radius: 2px; }
+
+        .gift-filters { display: flex; gap: 10px; padding: 15px; overflow-x: auto; scrollbar-width: none; }
+        .gift-filters::-webkit-scrollbar { display: none; }
+        .filter-chip { background: var(--bg-hover); color: var(--text-main); padding: 8px 16px; border-radius: 20px; font-size: 14px; white-space: nowrap; cursor: pointer; transition: 0.2s; border: 1px solid transparent; }
+        .filter-chip.active { background: var(--bg-active); border-color: var(--accent); }
+
+        .profile-content { flex: 1; overflow-y: auto; padding-bottom: 100px; display: none; }
+        .profile-content.active { display: block; animation: fadeIn 0.3s ease; }
+        
+        .pinned-gifts-container { padding: 0 15px 15px 15px; }
+        .pinned-title { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+        .pinned-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
+        .gift-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 15px; }
+        
+        .gift-card { 
+            background: var(--card-bg); 
+            border-radius: 12px; 
+            aspect-ratio: 1; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            position: relative; 
+            cursor: pointer; 
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            user-select: none;
+            padding: 10px;
+        }
+        .gift-card:hover { transform: scale(1.05); z-index: 2; }
+        .gift-card:active { transform: scale(0.95); }
+        .gift-card img { width: 100%; height: 100%; object-fit: contain; }
+        
+        .gift-number { position: absolute; top: 5px; right: 5px; background: rgba(0,0,0,0.6); color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 10px; backdrop-filter: blur(2px); }
+        .gift-pin { position: absolute; top: 5px; left: 5px; color: #fff; background: rgba(0,0,0,0.4); width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; cursor: pointer; transition: 0.2s; z-index: 3;}
+        .gift-pin:hover { background: var(--accent); transform: scale(1.1); }
+        .gift-pin.pinned { color: var(--gold); background: rgba(0,0,0,0.8); }
+
+        .floating-action-btn { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 15px 30px; border-radius: 30px; font-weight: bold; font-size: 16px; box-shadow: 0 4px 15px rgba(51, 144, 236, 0.4); cursor: pointer; width: calc(100% - 40px); text-align: center; transition: transform 0.2s; z-index: 100; }
+        .floating-action-btn:active { transform: translateX(-50%) scale(0.95); }
+
+        /* --- МОДАЛЬНЫЕ ОКНА (АДМИНКА) --- */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1000; justify-content: center; align-items: flex-end; opacity: 0; transition: opacity 0.3s; }
+        .modal.show { display: flex; opacity: 1; }
+        .modal-content { background: var(--bg-sidebar); width: 100%; max-width: 600px; border-radius: 20px 20px 0 0; padding: 20px; box-shadow: 0 -10px 30px rgba(0,0,0,0.3); transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); max-height: 90vh; overflow-y: auto; }
+        .modal.show .modal-content { transform: translateY(0); }
+        
+        .admin-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+        .admin-tab { background: transparent; border: none; color: var(--text-muted); cursor: pointer; padding: 5px 10px; font-size: 14px; font-weight: bold; }
+        .admin-tab.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+
+        .admin-section { display: none; }
+        .admin-section.active { display: block; animation: fadeIn 0.3s; }
+
+        .admin-input { width: 100%; padding: 12px; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-main); margin-bottom: 12px; font-size: 15px; outline:none;}
+        .admin-btn { padding: 12px; background: var(--accent); color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; font-size: 16px; }
+        .admin-btn.danger { background: var(--danger); }
+        .admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .admin-table th, .admin-table td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border-color); }
+
+        /* --- МОБИЛЬНАЯ ОПТИМИЗАЦИЯ --- */
+        @media (max-width: 768px) {
+            .sidebar { width: 100%; border-right: none; }
+            .chat-area { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: translateX(100%); z-index: 5; }
+            .chat-area.active { transform: translateX(0); }
+            .sidebar.hidden { transform: translateX(-30%); opacity: 0; pointer-events: none; }
+            .right-sidebar { width: 100%; border-left: none; }
+            .message { max-width: 90%; }
+            .back-btn { display: flex !important; }
+        }
+        .back-btn { display: none; }
+
+        /* Уведомления */
+        .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--bg-panel); color: #fff; padding: 12px 24px; border-radius: 30px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); opacity: 0; transition: all 0.3s; z-index: 3000; font-size: 14px; border: 1px solid var(--border-color); text-align: center; pointer-events: none; }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    </style>
+</head>
+<body>
+
+    <!-- ЭКРАН АВТОРИЗАЦИИ -->
+    <div id="authScreen" class="auth-screen">
+        <div class="auth-box">
+            <div class="auth-logo"><i class="fas fa-paper-plane"></i></div>
+            <div class="auth-title" id="authTitle">Вход в SockerGram</div>
+            <div id="authError" class="error-msg"></div>
+            
+            <input type="text" id="authUsername" class="auth-input" placeholder="Имя пользователя (логин)" autocomplete="username">
+            <input type="password" id="authPassword" class="auth-input" placeholder="Пароль" autocomplete="current-password">
+            
+            <button class="auth-btn" id="authSubmitBtn" onclick="handleAuthSubmit()">Войти</button>
+            <div class="auth-link" id="authSwitchLink" onclick="toggleAuthMode()">Нет аккаунта? Зарегистрироваться</div>
+        </div>
+    </div>
+
+    <!-- ЛЕВАЯ ПАНЕЛЬ -->
+    <div class="sidebar" id="mainSidebar">
+        <div class="header">
+            <div class="menu-btn" onclick="openAdminPanel()"><i class="fas fa-bars"></i></div>
+            <div style="flex:1; font-weight:bold; font-size:18px;">SockerGram</div>
+            <div class="menu-btn" onclick="toggleTheme()"><i class="fas fa-moon"></i></div>
+            <div class="menu-btn" onclick="logout()" title="Выйти"><i class="fas fa-sign-out-alt"></i></div>
+        </div>
+        <div class="chat-list" id="chatList"></div>
+    </div>
+
+    <!-- ЦЕНТРАЛЬНАЯ ПАНЕЛЬ -->
+    <div class="chat-area" id="mainChatArea">
+        <div class="chat-header" onclick="openProfile()">
+            <div class="chat-header-info">
+                <div class="menu-btn back-btn" onclick="event.stopPropagation(); closeChat()"><i class="fas fa-arrow-left"></i></div>
+                <div class="avatar" id="headerAvatar" style="width:40px; height:40px; font-size:16px; margin-right:0;">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/UserAvataricon.svg/240px-UserAvataricon.svg.png" alt="Avatar">
+                </div>
+                <div>
+                    <div class="chat-header-name" id="headerName">Выберите чат</div>
+                    <div class="chat-header-status" id="headerStatus"></div>
+                </div>
+            </div>
+            <div class="chat-actions">
+                <i class="fas fa-phone"></i>
+                <i class="fas fa-ellipsis-v"></i>
+            </div>
+        </div>
+
+        <div class="messages-container" id="messagesContainer"></div>
+
+        <div class="input-area">
+            <div class="menu-btn"><i class="fas fa-paperclip"></i></div>
+            <div class="input-box">
+                <input type="text" id="messageInput" placeholder="Написать сообщение..." onkeypress="handleEnter(event)">
+            </div>
+            <div class="menu-btn" onclick="sendMessage()" style="color:var(--accent);"><i class="fas fa-paper-plane"></i></div>
+        </div>
+    </div>
+
+    <!-- ПРАВАЯ ПАНЕЛЬ (ПРОФИЛЬ) -->
+    <div class="right-sidebar" id="profileSidebar">
+        <div class="profile-header">
+            <div class="menu-btn" onclick="closeProfile()"><i class="fas fa-arrow-left"></i></div>
+            <div style="text-align:center;">
+                <div style="font-weight:bold;" id="profileHeaderName">Имя</div>
+                <div style="font-size:12px; color:var(--text-muted);" id="profileGiftsCount">0 подарков</div>
+            </div>
+            <div class="menu-btn" onclick="openAdminPanel()"><i class="fas fa-cog"></i></div>
+        </div>
+
+        <div class="profile-info-top">
+            <div class="profile-avatar" id="profileAvatar">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/UserAvataricon.svg/240px-UserAvataricon.svg.png" alt="Avatar">
+            </div>
+            <div class="profile-name" id="profileName">SockerGram</div>
+            <div class="profile-status" id="profileBio">официальный аккаунт</div>
+        </div>
+
+        <div class="profile-tabs">
+            <div class="profile-tab" onclick="switchProfileTab('posts', this)">Публикации</div>
+            <div class="profile-tab active" onclick="switchProfileTab('gifts', this)">Подарки</div>
+            <div class="profile-tab" onclick="switchProfileTab('media', this)">Медиа</div>
+        </div>
+
+        <div id="profileGiftsContent" class="profile-content active">
+            <div class="pinned-gifts-container" id="pinnedGiftsContainer" style="display:none;">
+                <div class="pinned-title"><i class="fas fa-thumbtack"></i> Закрепленные</div>
+                <div class="pinned-grid" id="pinnedGiftGrid"></div>
+            </div>
+
+            <div class="gift-filters">
+                <div class="filter-chip active" onclick="filterGifts('all', this)">Все</div>
+                <div class="filter-chip" onclick="filterGifts('legendary', this)">Легендарные</div>
+                <div class="filter-chip" onclick="filterGifts('epic', this)">Эпические</div>
+                <div class="filter-chip" onclick="filterGifts('rare', this)">Редкие</div>
+                <div class="filter-chip" onclick="filterGifts('common', this)">Обычные</div>
+            </div>
+            
+            <div class="gift-grid" id="profileGiftGrid"></div>
+            <div class="floating-action-btn" onclick="sendGiftAnim()">Отправить подарок</div>
+        </div>
+
+        <div id="profilePostsContent" class="profile-content" style="padding:20px; text-align:center; color:var(--text-muted);">Публикаций пока нет</div>
+        <div id="profileMediaContent" class="profile-content" style="padding:20px; text-align:center; color:var(--text-muted);">Медиафайлов пока нет</div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО АДМИН-ПАНЕЛИ -->
+    <div id="adminModal" class="modal">
+        <div class="modal-content">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h2 style="font-size:20px;">Админ-панель</h2>
+                <div class="menu-btn" onclick="closeAdminPanel()"><i class="fas fa-times"></i></div>
+            </div>
+            
+            <div class="admin-tabs">
+                <button class="admin-tab active" onclick="switchAdminTab('tabGifts')">Подарки</button>
+                <button class="admin-tab" onclick="switchAdminTab('tabUsers')">Пользователи</button>
+                <button class="admin-tab" onclick="switchAdminTab('tabSettings')">Настройки</button>
+            </div>
+
+            <!-- Вкладка: Подарки -->
+            <div id="tabGifts" class="admin-section active">
+                <h3 style="margin-bottom:10px; font-size:16px; color:var(--accent);" id="giftFormTitle">Добавить подарок</h3>
+                <input type="hidden" id="editGiftId">
+                
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                    <input type="text" id="giftNameInput" class="admin-input" placeholder="Название">
+                    <select id="giftRarityInput" class="admin-input">
+                        <option value="common">Обычный</option>
+                        <option value="rare">Редкий</option>
+                        <option value="epic">Эпический</option>
+                        <option value="legendary">Легендарный</option>
+                    </select>
+                </div>
+                
+                <input type="text" id="giftUrlInput" class="admin-input" placeholder="URL картинки (PNG/WEBP/GIF)">
+                <input type="text" id="giftAnimUrlInput" class="admin-input" placeholder="URL анимации (Lottie/WebM) - опционально">
+                
+                <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px;">
+                    <input type="number" id="giftPriceInput" class="admin-input" placeholder="Цена (Stars)">
+                    <input type="number" id="giftLimitInput" class="admin-input" placeholder="Лимит (шт)">
+                    <input type="number" id="giftMaxPinsInput" class="admin-input" placeholder="Макс. закрепов" value="3">
+                </div>
+
+                <div style="display:flex; gap:10px;">
+                    <button class="admin-btn" onclick="saveGift()">Сохранить</button>
+                    <button class="admin-btn danger" onclick="cancelEditGift()" id="cancelEditBtn" style="display:none;">Отмена</button>
+                </div>
+
+                <h4 style="margin-top:20px; margin-bottom:10px;">Список подарков</h4>
+                <div id="adminGiftsList" style="max-height: 200px; overflow-y:auto;"></div>
+            </div>
+
+            <!-- Вкладка: Пользователи -->
+            <div id="tabUsers" class="admin-section">
+                <h3 style="margin-bottom:10px; font-size:16px; color:var(--accent);">Выдать статус Мажора</h3>
+                <div style="display:flex; gap:10px; margin-bottom:20px;">
+                    <input type="text" id="majorUsernameInput" class="admin-input" placeholder="Имя пользователя (в чатах)" style="margin-bottom:0;">
+                    <button class="admin-btn" style="width:auto; padding:0 20px;" onclick="grantMajor()">Выдать</button>
+                </div>
+                
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Пользователь</th>
+                            <th>Роль</th>
+                            <th>Действие</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminUsersList"></tbody>
+                </table>
+            </div>
+
+            <!-- Вкладка: Настройки -->
+            <div id="tabSettings" class="admin-section">
+                <h3 style="margin-bottom:10px; font-size:16px; color:var(--accent);">Общие настройки</h3>
+                <label style="display:block; margin-bottom:5px; font-size:14px;">Максимум закрепленных подарков:</label>
+                <input type="number" id="globalMaxPins" class="admin-input" value="3" onchange="updateGlobalMaxPins(this.value)">
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">Уведомление</div>
+
+    <!-- Firebase SDK (Realtime Database) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <script>
+        // --- FIREBASE CONFIG (SOCKERGRAM) ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyCxS6mQ-90o6lBNaASSvsOQFOJW94fK3Ew",
+            authDomain: "sockergram.firebaseapp.com",
+            databaseURL: "https://sockergram-default-rtdb.firebaseio.com",
+            projectId: "sockergram",
+            storageBucket: "sockergram.firebasestorage.app",
+            messagingSenderId: "513254457360",
+            appId: "1:513254457360:web:289941496cfd32685e4a95",
+            measurementId: "G-LL1L3V9YPP"
+        };
+
+        // Инициализация Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database(); // Используем Realtime Database
+
+        // --- СОСТОЯНИЕ ---
+        let currentUser = null;
+        let isLoginMode = true;
+        let isAdmin = false;
+
+        const state = {
+            chats: [
+                { id: '1', name: 'Александр', avatar: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/UserAvataricon.svg/240px-UserAvataricon.svg.png', isMajor: true, online: true, unread: 2, role: 'user' },
+                { id: '2', name: 'SockerGram Team', avatar: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Telegram_logo.svg/240px-Telegram_logo.svg.png', isMajor: false, online: false, unread: 0, role: 'owner' },
+                { id: '3', name: 'Мария', avatar: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/UserAvataricon.svg/240px-UserAvataricon.svg.png', isMajor: false, online: true, unread: 5, role: 'user' }
+            ],
+            messages: {
+                '1': [{ text: 'Привет! Проверяем новые подарки?', time: '12:00', out: false }, { text: 'Да, лимиты настроены отлично!', time: '12:01', out: true }],
+                '2': [{ text: 'Обновление SockerGram загружено.', time: '10:00', out: false }],
+                '3': [{ text: 'Скинь ссылку на новые NFT', time: 'Вчера', out: false }]
+            },
+            activeChatId: '1',
+            globalMaxPins: 3,
+            gifts: [
+                { id: 'g1', name: 'Мишка Тедди', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Teddy_bear_%28PSF%29.png/240px-Teddy_bear_%28PSF%29.png', animUrl: '', price: 15, rarity: 'common', limit: 1000, sent: 342, maxPins: 3 },
+                { id: 'g2', name: 'Алмаз', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Rough_Diamond.jpg/240px-Rough_Diamond.jpg', animUrl: '', price: 50, rarity: 'rare', limit: 500, sent: 120, maxPins: 2 },
+                { id: 'g3', name: 'Золотой Кубок', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Trophy_%28PSF%29.png/240px-Trophy_%28PSF%29.png', animUrl: '', price: 100, rarity: 'legendary', limit: 10, sent: 9, maxPins: 1 },
+                { id: 'g4', name: 'Красное Сердце', url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/49/A_red_heart.svg/240px-A_red_heart.svg.png', animUrl: '', price: 5, rarity: 'common', limit: 9999, sent: 5000, maxPins: 3 }
+            ],
+            userGifts: ['g1', 'g2', 'g3', 'g4', 'g1'],
+            pinnedGifts: ['g1'],
+            activeFilter: 'all',
+            isLightTheme: false
+        };
+
+        // --- ИНИЦИАЛИЗАЦИЯ ---
+        function init() {
+            renderChats();
+            openChat('1');
+            updateGlobalMaxPins(state.globalMaxPins);
+            if (state.isLightTheme) document.body.classList.add('light-theme');
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2500);
+        }
+
+        // --- АВТОРИЗАЦИЯ ---
+        function toggleAuthMode() {
+            isLoginMode = !isLoginMode;
+            document.getElementById('authTitle').innerText = isLoginMode ? 'Вход в SockerGram' : 'Регистрация в SockerGram';
+            document.getElementById('authSubmitBtn').innerText = isLoginMode ? 'Войти' : 'Создать аккаунт';
+            document.getElementById('authSwitchLink').innerText = isLoginMode ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти';
+            document.getElementById('authError').style.display = 'none';
+        }
+
+        async function handleAuthSubmit() {
+            const username = document.getElementById('authUsername').value.trim();
+            const password = document.getElementById('authPassword').value;
+            const errorEl = document.getElementById('authError');
+
+            if (!username || !password) {
+                errorEl.innerText = 'Заполните все поля';
+                errorEl.style.display = 'block';
+                return;
+            }
+            if (password.length < 6) {
+                errorEl.innerText = 'Пароль должен быть не менее 6 символов';
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            const email = `${username.toLowerCase()}@sockergram.app`;
+
+            try {
+                if (isLoginMode) {
+                    await auth.signInWithEmailAndPassword(email, password);
+                } else {
+                    const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                    // Сохраняем в Realtime Database
+                    await db.ref('users/' + userCredential.user.uid).set({
+                        username: username,
+                        email: email,
+                        role: 'user'
+                    });
+                }
+            } catch (error) {
+                let msg = 'Ошибка авторизации';
+                if (error.code === 'auth/user-not-found') msg = 'Пользователь не найден';
+                if (error.code === 'auth/wrong-password') msg = 'Неверный пароль';
+                if (error.code === 'auth/email-already-in-use') msg = 'Этот юзернейм уже занят';
+                if (error.code === 'auth/weak-password') msg = 'Слишком слабый пароль';
+                errorEl.innerText = msg;
+                errorEl.style.display = 'block';
+            }
+        }
+
+        // Слушатель состояния
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                currentUser = user;
+                document.getElementById('authScreen').style.opacity = '0';
+                setTimeout(() => document.getElementById('authScreen').style.display = 'none', 300);
+                
+                // Проверка на админа (по email)
+                if (user.email === 'admin@sockergram.app' || user.email === 'owner@sockergram.app') {
+                    isAdmin = true;
+                }
+                
+                init();
+            } else {
+                currentUser = null;
+                isAdmin = false;
+                document.getElementById('authScreen').style.display = 'flex';
+                document.getElementById('authScreen').style.opacity = '1';
+            }
+        });
+
+        function logout() {
+            auth.signOut();
+        }
+
+        // --- РЕНДЕР ЧАТОВ ---
+        function renderChats() {
+            const list = document.getElementById('chatList');
+            list.innerHTML = '';
+            state.chats.forEach(chat => {
+                const div = document.createElement('div');
+                div.className = `chat-item ${state.activeChatId === chat.id ? 'active' : ''}`;
+                div.onclick = () => openChat(chat.id);
+                
+                const avatarClass = chat.isMajor ? 'major-ring' : '';
+                const majorBadge = chat.isMajor ? '<span class="major-badge"><i class="fas fa-crown"></i></span>' : '';
+                const lastMsg = state.messages[chat.id]?.slice(-1)[0]?.text || 'Нет сообщений';
+
+                div.innerHTML = `
+                    <div class="avatar ${avatarClass}"><img src="${chat.avatar}" alt="Avatar"></div>
+                    <div class="chat-info">
+                        <div class="chat-top">
+                            <div class="chat-name">${chat.name} ${majorBadge}</div>
+                            <div class="chat-time">${chat.online ? '<span style="color:#4CAF50;">online</span>' : 'был(а) давно'}</div>
+                        </div>
+                        <div class="chat-bottom">
+                            <div class="chat-preview">${lastMsg}</div>
+                            ${chat.unread > 0 ? `<div class="badge">${chat.unread}</div>` : ''}
+                        </div>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function openChat(id) {
+            state.activeChatId = id;
+            const chat = state.chats.find(c => c.id === id);
+            chat.unread = 0;
+            
+            document.getElementById('headerName').innerHTML = chat.name;
+            document.getElementById('headerAvatar').innerHTML = `<img src="${chat.avatar}" alt="Avatar">`;
+            document.getElementById('headerStatus').innerText = chat.online ? 'в сети' : 'был(а) недавно';
+            
+            if (window.innerWidth <= 768) {
+                document.getElementById('mainChatArea').classList.add('active');
+                document.getElementById('mainSidebar').classList.add('hidden');
+            }
+
+            renderChats();
+            renderMessages();
+        }
+
+        function closeChat() {
+            document.getElementById('mainChatArea').classList.remove('active');
+            document.getElementById('mainSidebar').classList.remove('hidden');
+        }
+
+        // --- РЕНДЕР СООБЩЕНИЙ ---
+        function renderMessages() {
+            const container = document.getElementById('messagesContainer');
+            container.innerHTML = '';
+            const msgs = state.messages[state.activeChatId] || [];
+
+            msgs.forEach(msg => {
+                const div = document.createElement('div');
+                div.className = `message ${msg.out ? 'outgoing' : 'incoming'}`;
+                div.innerHTML = `
+                    ${msg.text}
+                    <span class="msg-time">${msg.time} ${msg.out ? '<i class="fas fa-check-double" style="color:#5ca6e6;"></i>' : ''}</span>
+                `;
+                container.appendChild(div);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const now = new Date();
+            const time = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
+            
+            state.messages[state.activeChatId].push({ text: text, time: time, out: true });
+            input.value = '';
+            
+            renderMessages();
+            renderChats();
+        }
+
+        function handleEnter(e) { if (e.key === 'Enter') sendMessage(); }
+
+        // --- ПРОФИЛЬ ---
+        function openProfile() {
+            const chat = state.chats.find(c => c.id === state.activeChatId);
+            
+            document.getElementById('profileHeaderName').innerHTML = chat.name;
+            document.getElementById('profileName').innerHTML = chat.name + (chat.isMajor ? ' <span class="major-badge"><i class="fas fa-crown"></i></span>' : '');
+            document.getElementById('profileAvatar').innerHTML = `<img src="${chat.avatar}" alt="Avatar">`;
+            
+            const profileAvatar = document.getElementById('profileAvatar');
+            if (chat.isMajor) profileAvatar.classList.add('major-ring');
+            else profileAvatar.classList.remove('major-ring');
+
+            renderProfileGifts();
+            document.getElementById('profileSidebar').classList.add('open');
+        }
+
+        function closeProfile() {
+            document.getElementById('profileSidebar').classList.remove('open');
+        }
+
+        function switchProfileTab(tabName, el) {
+            document.querySelectorAll('.profile-tab').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+            document.querySelectorAll('.profile-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(`profile${tabName.charAt(0).toUpperCase() + tabName.slice(1)}Content`).classList.add('active');
+        }
+
+        function filterGifts(type, el) {
+            state.activeFilter = type;
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            renderProfileGifts();
+        }
+
+        // --- ЛОГИКА ПОДАРКОВ ---
+        function getGiftGlow(rarity) {
+            if (rarity === 'legendary') return 'glow-legendary';
+            if (rarity === 'epic') return 'glow-epic';
+            if (rarity === 'rare') return 'glow-rare';
+            return '';
+        }
+
+        function renderProfileGifts() {
+            const pinnedGrid = document.getElementById('pinnedGiftGrid');
+            const pinnedContainer = document.getElementById('pinnedGiftsContainer');
+            pinnedGrid.innerHTML = '';
+            
+            if (state.pinnedGifts.length > 0) {
+                pinnedContainer.style.display = 'block';
+                state.pinnedGifts.forEach(id => {
+                    const gift = state.gifts.find(g => g.id === id);
+                    if (gift) pinnedGrid.appendChild(createGiftCard(gift, true));
+                });
+            } else {
+                pinnedContainer.style.display = 'none';
+            }
+
+            const grid = document.getElementById('profileGiftGrid');
+            grid.innerHTML = '';
+
+            let filteredGifts = state.userGifts.map(id => state.gifts.find(g => g.id === id)).filter(g => g);
+            if (state.activeFilter !== 'all') filteredGifts = filteredGifts.filter(g => g.rarity === state.activeFilter);
+
+            document.getElementById('profileGiftsCount').innerText = `${state.userGifts.length} подарков`;
+
+            filteredGifts.forEach(gift => {
+                grid.appendChild(createGiftCard(gift, false));
+            });
+
+            if (filteredGifts.length === 0) {
+                grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 20px;">Нет подарков</div>';
+            }
+        }
+
+        function createGiftCard(gift, isPinnedView) {
+            const div = document.createElement('div');
+            div.className = `gift-card ${getGiftGlow(gift.rarity)}`;
+            const isLimitReached = gift.sent >= gift.limit;
+            
+            div.onclick = (e) => {
+                if (e.target.closest('.gift-pin')) return; 
+                if (isLimitReached) return showToast('Лимит этого подарка исчерпан!');
+                showToast(`Подарок: ${gift.name} | Осталось: ${gift.limit - gift.sent} шт.`);
+            };
+
+            const isPinned = state.pinnedGifts.includes(gift.id);
+            let pinHtml = '';
+            if (!isPinnedView) {
+                pinHtml = `<div class="gift-pin ${isPinned ? 'pinned' : ''}" onclick="togglePin('${gift.id}')"><i class="fas fa-thumbtack"></i></div>`;
+            }
+
+            const imgSrc = gift.url || 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/240px-No_image_available.svg.png';
+
+            div.innerHTML = `
+                ${pinHtml}
+                <div class="gift-number" style="${isLimitReached ? 'background:var(--danger)' : ''}">${isLimitReached ? 'SOLD OUT' : `#${gift.limit - gift.sent}`}</div>
+                <img src="${imgSrc}" alt="${gift.name}" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/240px-No_image_available.svg.png'">
+            `;
+            return div;
+        }
+
+        function togglePin(giftId) {
+            const index = state.pinnedGifts.indexOf(giftId);
+            if (index > -1) {
+                state.pinnedGifts.splice(index, 1);
+                showToast('Подарок откреплен');
+            } else {
+                if (state.pinnedGifts.length >= state.globalMaxPins) {
+                    return showToast(`Максимум ${state.globalMaxPins} закрепленных подарков!`);
+                }
+                state.pinnedGifts.push(giftId);
+                showToast('Подарок закреплен!');
+            }
+            renderProfileGifts();
+        }
+
+        function sendGiftAnim() {
+            const randomGift = state.gifts[Math.floor(Math.random() * state.gifts.length)];
+            if (randomGift.sent >= randomGift.limit) return showToast('Все подарки этого типа закончились!');
+
+            randomGift.sent++;
+            state.userGifts.push(randomGift.id);
+            showToast(`Вы отправили ${randomGift.name}! Осталось: ${randomGift.limit - randomGift.sent}`);
+            renderProfileGifts();
+            renderAdminPanel();
+        }
+
+        // --- АДМИН ПАНЕЛЬ ---
+        function openAdminPanel() { 
+            if (!isAdmin) {
+                return showToast('У вас нет прав администратора');
+            }
+            document.getElementById('adminModal').classList.add('show'); 
+            renderAdminPanel();
+        }
+        function closeAdminPanel() { document.getElementById('adminModal').classList.remove('show'); }
+
+        function switchAdminTab(tabId) {
+            document.querySelectorAll('.admin-section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.admin-tab').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function renderAdminPanel() {
+            const userList = document.getElementById('adminUsersList');
+            userList.innerHTML = '';
+            state.chats.forEach(user => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${user.name} ${user.isMajor ? '<span class="major-badge"><i class="fas fa-crown"></i></span>' : ''}</td>
+                    <td>${user.role}</td>
+                    <td><button class="admin-btn" style="padding:4px 8px; font-size:12px;" onclick="toggleMajorUser('${user.id}')">Мажор</button></td>
+                `;
+                userList.appendChild(tr);
+            });
+
+            const giftList = document.getElementById('adminGiftsList');
+            giftList.innerHTML = '';
+            state.gifts.forEach(gift => {
+                const div = document.createElement('div');
+                div.style = 'display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid var(--border-color);';
+                div.innerHTML = `
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <img src="${gift.url}" style="width:30px; height:30px; border-radius:4px; object-fit:cover;" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/No_image_available.svg/240px-No_image_available.svg.png'">
+                        <div>
+                            <div style="font-size:14px; font-weight:bold;">${gift.name}</div>
+                            <div style="font-size:11px; color:var(--text-muted);">${gift.price} Stars | Лимит: ${gift.sent}/${gift.limit}</div>
+                        </div>
+                    </div>
+                    <div>
+                        <button class="admin-btn" style="padding:4px 8px; font-size:12px; width:auto; background:var(--accent);" onclick="editGift('${gift.id}')"><i class="fas fa-edit"></i></button>
+                        <button class="admin-btn danger" style="padding:4px 8px; font-size:12px; width:auto;" onclick="deleteGift('${gift.id}')"><i class="fas fa-trash"></i></button>
+                    </div>
+                `;
+                giftList.appendChild(div);
+            });
+        }
+
+        function saveGift() {
+            const id = document.getElementById('editGiftId').value;
+            const name = document.getElementById('giftNameInput').value;
+            const rarity = document.getElementById('giftRarityInput').value;
+            const url = document.getElementById('giftUrlInput').value;
+            const animUrl = document.getElementById('giftAnimUrlInput').value;
+            const price = parseInt(document.getElementById('giftPriceInput').value) || 0;
+            const limit = parseInt(document.getElementById('giftLimitInput').value) || 100;
+            const maxPins = parseInt(document.getElementById('giftMaxPinsInput').value) || 3;
+
+            if (!name || !url) return alert('Заполните Название и URL картинки!');
+
+            if (id) {
+                const gift = state.gifts.find(g => g.id === id);
+                Object.assign(gift, { name, rarity, url, animUrl, price, limit, maxPins });
+                showToast('Подарок обновлен!');
+            } else {
+                state.gifts.push({ id: 'g_' + Date.now(), name, rarity, url, animUrl, price, limit, sent: 0, maxPins });
+                showToast('Подарок добавлен!');
+            }
+
+            clearGiftForm();
+            renderAdminPanel();
+            renderProfileGifts();
+        }
+
+        function editGift(id) {
+            const gift = state.gifts.find(g => g.id === id);
+            if (!gift) return;
+
+            document.getElementById('editGiftId').value = gift.id;
+            document.getElementById('giftNameInput').value = gift.name;
+            document.getElementById('giftRarityInput').value = gift.rarity;
+            document.getElementById('giftUrlInput').value = gift.url;
+            document.getElementById('giftAnimUrlInput').value = gift.animUrl || '';
+            document.getElementById('giftPriceInput').value = gift.price;
+            document.getElementById('giftLimitInput').value = gift.limit;
+            document.getElementById('giftMaxPinsInput').value = gift.maxPins || 3;
+
+            document.getElementById('giftFormTitle').innerText = 'Редактировать подарок';
+            document.getElementById('cancelEditBtn').style.display = 'block';
+        }
+
+        function deleteGift(id) {
+            if (!confirm('Удалить подарок?')) return;
+            state.gifts = state.gifts.filter(g => g.id !== id);
+            state.userGifts = state.userGifts.filter(gId => gId !== id);
+            state.pinnedGifts = state.pinnedGifts.filter(gId => gId !== id);
+            renderAdminPanel();
+            renderProfileGifts();
+            showToast('Подарок удален');
+        }
+
+        function cancelEditGift() { clearGiftForm(); }
+
+        function clearGiftForm() {
+            document.getElementById('editGiftId').value = '';
+            document.getElementById('giftNameInput').value = '';
+            document.getElementById('giftUrlInput').value = '';
+            document.getElementById('giftAnimUrlInput').value = '';
+            document.getElementById('giftPriceInput').value = '';
+            document.getElementById('giftLimitInput').value = '';
+            document.getElementById('giftMaxPinsInput').value = '3';
+            document.getElementById('giftFormTitle').innerText = 'Добавить подарок';
+            document.getElementById('cancelEditBtn').style.display = 'none';
+        }
+
+        function toggleMajorUser(chatId) {
+            const user = state.chats.find(c => c.id === chatId);
+            if (user) {
+                user.isMajor = !user.isMajor;
+                renderChats();
+                renderAdminPanel();
+                showToast(`Статус мажора ${user.isMajor ? 'выдан' : 'снят'}`);
+            }
+        }
+
+        function grantMajor() {
+            const username = document.getElementById('majorUsernameInput').value.trim();
+            const chat = state.chats.find(c => c.name.toLowerCase() === username.toLowerCase());
+            
+            if (chat) {
+                chat.isMajor = !chat.isMajor;
+                showToast(`Статус мажора для ${chat.name} ${chat.isMajor ? 'выдан' : 'снят'}!`);
+                document.getElementById('majorUsernameInput').value = '';
+                renderChats();
+                renderAdminPanel();
+            } else {
+                showToast('Пользователь не найден!');
+            }
+        }
+
+        function updateGlobalMaxPins(val) {
+            state.globalMaxPins = parseInt(val) || 3;
+            if (state.pinnedGifts.length > state.globalMaxPins) {
+                state.pinnedGifts = state.pinnedGifts.slice(0, state.globalMaxPins);
+                renderProfileGifts();
+            }
+            showToast(`Макс. закрепов обновлен: ${state.globalMaxPins}`);
+        }
+
+        function toggleTheme() {
+            document.body.classList.toggle('light-theme');
+            state.isLightTheme = document.body.classList.contains('light-theme');
+        }
+    </script>
+</body>
+</html>
