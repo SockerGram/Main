@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SockerGram</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root{
+  --bg-main:#05080a; --bg-sidebar:#0e1621; --bg-panel:#17212b; --bg-hover:#202b36; --bg-active:#2b5278;
+  --accent:#3390ec; --text-main:#fff; --text-muted:#7f91a4; --border:#000; --msg-out:#2b5278; --msg-in:#17212b;
+  --danger:#e53935; --gold:#FFD700;
+}
+body.light{ --bg-main:#e6ebee; --bg-sidebar:#fff; --bg-panel:#f4f4f5; --bg-hover:#f0f0f0; --bg-active:#e3f2fd; --text-main:#000; --text-muted:#707579; --border:#e1e1e1; --msg-out:#effdde; --msg-in:#fff;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg-main);color:var(--text-main);height:100vh;height:100dvh;display:flex;overflow:hidden;position:relative;transition:.3s}
+::-webkit-scrollbar{width:5px} ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:4px}
+
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes popIn{0%{transform:scale(.8);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* Auth */
+#authScreen{position:fixed;inset:0;background:var(--bg-main);display:flex;justify-content:center;align-items:center;z-index:9999}
+.auth-box{background:var(--bg-sidebar);padding:30px;border-radius:16px;width:100%;max-width:380px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.8);animation:popIn .4s}
+.auth-logo{width:90px;height:90px;border-radius:50%;margin-bottom:20px;object-fit:cover;border:2px solid var(--accent)}
+.auth-title{font-size:24px;margin-bottom:20px;font-weight:700}
+.auth-input{width:100%;padding:14px;background:var(--bg-main);border:1px solid var(--border);border-radius:8px;color:var(--text-main);margin-bottom:15px;outline:none;font-size:16px}
+.auth-btn{width:100%;padding:14px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;margin-bottom:10px}
+.auth-link{color:var(--accent);cursor:pointer;font-size:14px}
+.error-msg{color:var(--danger);font-size:14px;margin-bottom:10px;display:none}
+
+/* Sidebar */
+.sidebar{width:380px;min-width:300px;background:var(--bg-sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:10;transition:.3s}
+.header{height:60px;display:flex;align-items:center;padding:0 15px;gap:15px;border-bottom:1px solid var(--border);background:var(--bg-sidebar)}
+.header-logo{width:32px;height:32px;border-radius:50%;object-fit:cover}
+.btn-icon{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted);transition:.2s;font-size:18px}
+.btn-icon:hover{background:var(--bg-hover);color:var(--text-main)}
+.folders-bar{display:flex;overflow-x:auto;padding:10px 15px;border-bottom:1px solid var(--border);scrollbar-width:none;gap:10px}
+.folders-bar::-webkit-scrollbar{display:none}
+.folder-tab{padding:8px 15px;border-radius:20px;font-size:14px;cursor:pointer;white-space:nowrap;color:var(--text-muted);transition:.2s}
+.folder-tab.active{background:var(--bg-active);color:var(--text-main);font-weight:600}
+.chat-list{flex:1;overflow-y:auto;padding:5px 0}
+.chat-item{display:flex;padding:10px 15px;cursor:pointer;transition:.2s;align-items:center;position:relative}
+.chat-item:hover{background:var(--bg-hover)}
+.chat-item.active{background:var(--bg-active)}
+.avatar{width:54px;height:54px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;margin-right:12px;flex-shrink:0;overflow:hidden;position:relative}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.major-ring{border:2px solid var(--gold);box-shadow:0 0 8px rgba(255,215,0,.5)}
+.major-badge{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#FFA500);color:#000;font-size:10px;margin-right:5px;border:1px solid #fff}
+.chat-info{flex:1;overflow:hidden}
+.chat-name{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center}
+.chat-status{font-size:13px;color:var(--text-muted)}
+
+/* Chat */
+.chat-area{flex:1;display:flex;flex-direction:column;background:var(--bg-main);position:relative;transition:.3s}
+.chat-header{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--border);background:rgba(14,22,33,.9);backdrop-filter:blur(10px);cursor:pointer}
+.chat-header-info{display:flex;align-items:center;gap:15px}
+.chat-title{font-weight:600;font-size:16px;display:flex;align-items:center}
+.chat-status{font-size:13px;color:var(--accent)}
+.messages-container{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:10px}
+.message{max-width:80%;padding:8px 12px;border-radius:12px;font-size:15px;position:relative;word-wrap:break-word;animation:fadeIn .2s;cursor:pointer}
+.message.in{background:var(--msg-in);align-self:flex-start;border-bottom-left-radius:4px}
+.message.out{background:var(--msg-out);align-self:flex-end;border-bottom-right-radius:4px}
+.msg-time{font-size:11px;color:rgba(255,255,255,.5);float:right;margin:5px 0 0 10px}
+
+.input-area{padding:15px;display:flex;align-items:center;gap:10px;background:var(--bg-sidebar);border-top:1px solid var(--border);position:relative}
+.input-box{flex:1;background:var(--bg-main);border-radius:20px;padding:10px 15px}
+.input-box input{background:transparent;border:none;outline:none;color:var(--text-main);width:100%;font-size:15px}
+
+/* Profile */
+.profile-page{width:100%;height:100%;background:var(--bg-main);display:none;flex-direction:column;overflow-y:auto;z-index:100;position:absolute;top:0;left:0;animation:slideUp .3s}
+.profile-page.show{display:flex}
+.profile-cover{padding:20px 20px 10px;text-align:center;background:linear-gradient(to bottom,rgba(51,144,236,.1),transparent);position:relative}
+.profile-avatar-big{width:90px;height:90px;border-radius:50%;background:var(--accent);margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#fff;overflow:hidden;border:2px solid var(--bg-main);box-shadow:0 5px 20px rgba(0,0,0,.3);position:relative;z-index:2}
+.profile-avatar-big img{width:100%;height:100%;object-fit:cover}
+.profile-title{font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:0;}
+.profile-subtitle{color:var(--text-muted);font-size:13px;margin-top:3px}
+.profile-actions{display:flex;justify-content:center;gap:10px;margin-top:15px;flex-wrap:wrap}
+.action-btn{display:flex;flex-direction:column;align-items:center;gap:5px;background:var(--bg-panel);padding:8px 15px;border-radius:12px;cursor:pointer;color:var(--text-main);font-size:12px;transition:.2s;border:none;min-width:70px}
+.action-btn:hover{background:var(--bg-hover);transform:translateY(-2px)}
+.action-btn i{font-size:18px}
+.profile-info-block{padding:0 20px;margin-bottom:15px;background:var(--bg-sidebar);border-radius:12px;margin:0 15px 15px}
+.info-item{padding:10px 0;border-bottom:1px solid var(--border)}
+.info-item:last-child{border-bottom:none}
+.info-label{font-size:12px;color:var(--text-muted);margin-bottom:2px}
+.info-value{font-size:14px;color:var(--text-main)}
+.link-text{color:var(--accent);cursor:pointer;font-size:14px;display:block;margin-top:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.link-text.danger{color:var(--danger)}
+
+/* Верификация (аккуратная) */
+.verified-footer{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: #7f91a4;
+    font-size: 13px;
+    margin: 20px auto 30px auto;
+    padding: 10px 15px;
+    background: var(--bg-sidebar);
+    border-radius: 12px;
+    width: fit-content;
+    max-width: 90%;
+}
+.verified-footer i { color: #8e8e8e; font-size: 14px; }
+
+/* Gifts */
+.gift-section{padding:10px 15px;display:flex;justify-content:center}
+.gift-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:350px;width:100%}
+.gift-card{background:var(--bg-panel);border-radius:8px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;transition:.3s;border:1px solid var(--border);width:100%;max-width:70px;max-height:70px}
+.gift-card:hover{transform:scale(1.1);border-color:var(--accent)}
+.gift-card img{width:80%;height:80%;object-fit:contain}
+.nft-badge{position:absolute;top:2px;left:2px;background:rgba(0,0,0,.7);color:var(--gold);font-size:8px;padding:1px 4px;border-radius:4px;font-weight:bold;z-index:2}
+.empty-state{grid-column:1/-1;text-align:center;color:var(--text-muted);padding:20px;font-size:13px}
+
+/* Modals */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;justify-content:center;align-items:center;z-index:999;backdrop-filter:blur(5px)}
+.modal.show{display:flex}
+.modal-content{background:var(--bg-sidebar);width:100%;max-width:500px;border-radius:20px;padding:30px;max-height:90vh;overflow-y:auto;animation:popIn .3s;margin:0 20px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.admin-input{width:100%;padding:15px;background:var(--bg-main);border:1px solid var(--border);border-radius:10px;color:var(--text-main);margin-bottom:15px;font-size:16px;outline:none}
+.admin-input:focus{border-color:var(--accent)}
+.admin-btn{width:100%;padding:15px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;margin-bottom:15px;font-size:16px}
+.admin-btn.danger{background:var(--danger)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--bg-panel);color:#fff;padding:12px 24px;border-radius:24px;z-index:9999;display:none;box-shadow:0 5px 15px rgba(0,0,0,.5);font-size:15px;border:1px solid var(--border)}
+.toast.show{display:block;animation:slideUp .3s}
+
+@media (max-width:768px){
+  .sidebar{width:100%;border-right:none}
+  .chat-area{position:absolute;inset:0;transform:translateX(100%);z-index:5}
+  .chat-area.active{transform:translateX(0)}
+  .sidebar.hidden{transform:translateX(-30%);opacity:0;pointer-events:none}
+}
+.back-btn{display:none}
+@media (max-width:768px){.back-btn{display:flex}}
+
+/* === BOTTOM SHEET (МЕНЮ ТРИ ТОЧКИ) === */
+.menu-sheet-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)}
+.menu-sheet-overlay.show{display:flex}
+.menu-sheet{background:var(--bg-sidebar);width:100%;max-width:400px;border-radius:20px 20px 0 0;padding:10px 0 30px;animation:slideUp .3s cubic-bezier(.175,.885,.32,1.275);border-top:1px solid var(--border)}
+.menu-sheet-item{display:flex;align-items:center;gap:16px;padding:18px 24px;font-size:16px;color:var(--text-main);cursor:pointer;transition:.15s}
+.menu-sheet-item:hover{background:var(--bg-hover)}
+.menu-sheet-item i{width:24px;text-align:center;font-size:20px;color:var(--text-muted)}
+.menu-sheet-divider{height:1px;background:var(--border);margin:8px 0}
+
+/* === SETTINGS === */
+.settings-page{position:fixed;inset:0;background:var(--bg-main);z-index:1000;display:none;flex-direction:column;overflow-y:auto;animation:slideUp .3s}
+.settings-page.show{display:flex}
+.settings-header{height:56px;display:flex;align-items:center;padding:0 16px;background:var(--bg-sidebar);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+.settings-header .btn-icon{margin-right:10px}
+.settings-header-title{font-size:18px;font-weight:600;color:var(--text-main)}
+.settings-profile-card{display:flex;align-items:center;gap:16px;padding:20px 16px;background:var(--bg-sidebar);margin-bottom:10px;cursor:pointer;transition:.2s}
+.settings-profile-card:hover{background:var(--bg-hover)}
+.settings-avatar{width:64px;height:64px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+.settings-avatar img{width:100%;height:100%;object-fit:cover}
+.settings-profile-info{flex:1}
+.settings-profile-name{font-size:18px;font-weight:600;color:var(--text-main);display:flex;align-items:center;gap:6px}
+.settings-profile-username{font-size:14px;color:var(--accent);margin-top:2px}
+.settings-section{margin-bottom:10px}
+.settings-section-header{padding:12px 16px 6px;font-size:13px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px}
+.settings-row{display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--bg-sidebar);cursor:pointer;transition:.15s;border-bottom:1px solid var(--border)}
+.settings-row:last-child{border-bottom:none}
+.settings-row:hover{background:var(--bg-hover)}
+.settings-row-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.settings-row-icon.blue{background:rgba(51,144,236,.15);color:#3390ec}
+.settings-row-icon.green{background:rgba(76,175,80,.15);color:#4CAF50}
+.settings-row-icon.orange{background:rgba(255,152,0,.15);color:#FF9800}
+.settings-row-icon.red{background:rgba(229,57,53,.15);color:#e53935}
+.settings-row-icon.gray{background:rgba(127,145,164,.15);color:#7f91a4}
+.settings-row-text{flex:1}
+.settings-row-title{font-size:16px;color:var(--text-main)}
+.settings-row-subtitle{font-size:13px;color:var(--text-muted);margin-top:2px}
+.settings-row-chevron{color:var(--text-muted);font-size:14px}
+
+/* === ACCOUNT SWITCHER === */
+.acc-sheet-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:10000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(8px)}
+.acc-sheet-overlay.show{display:flex}
+.acc-sheet{background:var(--bg-sidebar);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:24px 20px 30px;animation:slideUp .35s cubic-bezier(.175,.885,.32,1.275);border-top:1px solid var(--border)}
+.acc-sheet-title{font-size:22px;font-weight:700;color:var(--text-main);margin-bottom:18px}
+.acc-item{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;cursor:pointer;transition:.15s;border:1px solid transparent;margin-bottom:8px}
+.acc-item:hover{background:var(--bg-hover)}
+.acc-item.active{border-color:var(--accent);background:var(--bg-hover)}
+.acc-item-avatar{width:48px;height:48px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+.acc-item-avatar img{width:100%;height:100%;object-fit:cover}
+.acc-item-info{flex:1}
+.acc-item-name{font-size:16px;font-weight:600;color:var(--text-main)}
+.acc-item-username{font-size:13px;color:var(--text-muted)}
+.acc-item-check{color:var(--accent);font-size:18px}
+.acc-add-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px;border-radius:12px;border:2px dashed var(--bg-active);background:transparent;color:var(--accent);font-size:16px;font-weight:600;cursor:pointer;margin-top:10px;transition:.2s}
+.acc-add-btn:hover{background:rgba(51,144,236,.1)}
+.acc-limit-hint{text-align:center;color:var(--text-muted);font-size:13px;margin-top:12px}
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="authScreen">
+  <div class="auth-box">
+    <img src="https://i.pinimg.com/736x/8a/b2/47/8ab247f288fad7c3c66e5e39d30bb134.jpg" class="auth-logo">
+    <div class="auth-title" id="authTitle">Вход в SockerGram</div>
+    <div id="authError" class="error-msg"></div>
+    <input type="text" id="authUser" class="auth-input" placeholder="Юзернейм (латиница)">
+    <input type="password" id="authPass" class="auth-input" placeholder="Пароль">
+    <button class="auth-btn" id="authBtn" onclick="doAuth()">Войти</button>
+    <div class="auth-link" id="authSwitch" onclick="switchAuth()">Нет аккаунта? Зарегистрироваться</div>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div class="sidebar" id="sidebar" style="display:none;">
+  <div class="header">
+    <img src="https://i.pinimg.com/736x/8a/b2/47/8ab247f288fad7c3c66e5e39d30bb134.jpg" class="header-logo">
+    <div style="font-weight:700;font-size:18px;flex:1;">SockerGram</div>
+    <div class="btn-icon" onclick="openSearch()"><i class="fas fa-search"></i></div>
+    <div class="btn-icon" onclick="openMenu()"><i class="fas fa-ellipsis-v"></i></div>
+  </div>
+  <div class="folders-bar" id="foldersBar">
+    <div class="folder-tab active" onclick="switchFolder('all',this)">Все</div>
+    <div class="folder-tab" onclick="switchFolder('private',this)">Личные</div>
+    <div class="folder-tab" onclick="switchFolder('channel',this)">Каналы</div>
+  </div>
+  <div class="chat-list" id="chatList">
+    <div class="chat-item" onclick="openSavedMessages()" style="margin-top:10px;">
+        <div class="avatar" style="background:var(--accent);"><i class="fas fa-bookmark"></i></div>
+        <div class="chat-info">
+            <div class="chat-name">Избранное</div>
+            <div class="chat-status">Заметки для себя</div>
+        </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHAT -->
+<div class="chat-area" id="chatArea" style="display:none;">
+  <div class="chat-header">
+    <div class="chat-header-info" onclick="showProfile('other')">
+      <div class="btn-icon back-btn" onclick="event.stopPropagation(); closeChat()"><i class="fas fa-arrow-left"></i></div>
+      <div class="avatar" id="chatHeaderAvatar" style="width:40px;height:40px;"><img src="https://i.pinimg.com/736x/8a/b2/47/8ab247f288fad7c3c66e5e39d30bb134.jpg"></div>
+      <div>
+        <div class="chat-title" id="chatName">Выберите чат</div>
+        <div class="chat-status" id="chatStatus"></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:15px;color:var(--text-muted);">
+      <i class="fas fa-phone" onclick="startCall(false)"></i>
+      <i class="fas fa-video" onclick="startCall(true)"></i>
+      <i class="fas fa-ellipsis-v"></i>
+    </div>
+  </div>
+  <div class="messages-container" id="messages"></div>
+  <div class="input-area" id="chatInputArea">
+    <div class="btn-icon" onclick="toggleAttach()"><i class="fas fa-paperclip"></i></div>
+    <div class="btn-icon" onclick="toggleEmoji()"><i class="fas fa-smile"></i></div>
+    <div class="input-box">
+      <input type="text" id="msgInput" placeholder="Написать сообщение..." onkeypress="handleEnter(event)">
+    </div>
+    <div class="btn-icon" onclick="sendMsg()" style="color:var(--accent);"><i class="fas fa-paper-plane"></i></div>
+  </div>
+</div>
+
+<!-- PROFILE -->
+<div class="profile-page" id="profilePage">
+  <div style="padding:10px;position:relative;z-index:10;">
+    <div class="btn-icon" onclick="closeProfilePage()" style="background:var(--bg-sidebar);"><i class="fas fa-arrow-left"></i></div>
+  </div>
+  <div class="profile-cover" style="z-index:1;">
+    <div class="profile-avatar-big" id="profAvatar"><img src="https://i.pinimg.com/736x/8a/b2/47/8ab247f288fad7c3c66e5e39d30bb134.jpg"></div>
+    <div class="profile-title" id="profName">Имя</div>
+    <div class="profile-subtitle" id="profStatus">был(а) недавно</div>
+    <div class="profile-actions" id="profActions"></div>
+  </div>
+  <div class="profile-info-block">
+    <div class="info-item">
+      <div class="info-label">Имя пользователя</div>
+      <div class="info-value" id="profUsername" style="color:var(--accent);">@user</div>
+      <div class="info-value" id="profExtraUsernames" style="font-size:13px;color:var(--text-muted);"></div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">Номер</div>
+      <div class="info-value" id="profNumber" style="color:var(--gold);font-weight:700;">Нет номера</div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">Био</div>
+      <div class="info-value" id="profBio">Нет информации</div>
+    </div>
+    <div class="info-item" style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div class="info-label">Баланс</div>
+        <div class="info-value" id="profStars" style="color:var(--gold);font-weight:700;">0 Stars</div>
+      </div>
+      <i class="fas fa-star" style="color:var(--gold);font-size:20px;"></i>
+    </div>
+    <span class="link-text" id="btnContact" onclick="toggleContact()"><i class="fas fa-user-plus"></i> Добавить в контакты</span>
+    <span class="link-text danger" id="btnBlock" onclick="toggleBlock()"><i class="fas fa-ban"></i> Заблокировать</span>
+  </div>
+  
+  <div class="gift-section">
+    <div class="gift-grid" id="giftGrid"></div>
+  </div>
+  
+  <div class="verified-footer" id="verifiedFooter" style="display:none;">
+    <i class="fas fa-certificate"></i> Аккаунт верифицирован организацией «Major».
+  </div>
+</div>
+
+<!-- МЕНЮ (ТРИ ТОЧКИ) - BOTTOM SHEET -->
+<div class="menu-sheet-overlay" id="menuSheetModal">
+  <div class="menu-sheet">
+    <div class="menu-sheet-item" onclick="showProfile('me'); closeMenuSheet()"><i class="fas fa-user"></i> Профиль</div>
+    <div class="menu-sheet-item" onclick="openGiftMenu(); closeMenuSheet()"><i class="fas fa-gift"></i> Подарки</div>
+    <div class="menu-sheet-item" id="adminPanelBtn" onclick="openAdminPanel(); closeMenuSheet()" style="display:none; color:var(--gold);"><i class="fas fa-crown" style="color:var(--gold);"></i> Панель создателя</div>
+    <div class="menu-sheet-divider"></div>
+    <div class="menu-sheet-item" onclick="openAccountSwitcher(); closeMenuSheet()"><i class="fas fa-exchange-alt"></i> Сменить аккаунт</div>
+    <div class="menu-sheet-item" onclick="openSettings(); closeMenuSheet()"><i class="fas fa-cog"></i> Настройки</div>
+    <div class="menu-sheet-divider"></div>
+    <div class="menu-sheet-item" onclick="logout()" style="color:var(--danger);"><i class="fas fa-sign-out-alt" style="color:var(--danger);"></i> Выйти</div>
+  </div>
+</div>
+
+<!-- ПАНЕЛЬ СОЗДАТЕЛЯ (АДМИНКА) -->
+<div class="modal" id="adminModal">
+  <div class="modal-content" style="max-width:600px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:20px;color:var(--gold);"><i class="fas fa-crown"></i> Панель создателя</h3>
+      <div class="btn-icon" onclick="closeModal('adminModal')"><i class="fas fa-times"></i></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:20px;border-bottom:1px solid var(--border);padding-bottom:10px;">
+        <div style="cursor:pointer;color:var(--accent);font-weight:bold;border-bottom:2px solid var(--accent);padding-bottom:5px;" onclick="switchAdminTab('gifts')">Подарки</div>
+        <div style="cursor:pointer;color:var(--text-muted);font-weight:bold;padding-bottom:5px;" onclick="switchAdminTab('users')">Пользователи</div>
+    </div>
+    <div id="adminTabGifts">
+        <h4 style="margin-bottom:10px;font-size:16px;">Добавить подарок</h4>
+        <input type="text" id="newGiftName" class="admin-input" placeholder="Название">
+        <input type="text" id="newGiftUrl" class="admin-input" placeholder="Ссылка на картинку">
+        <input type="number" id="newGiftPrice" class="admin-input" placeholder="Цена (Stars)">
+        <label style="display:flex;align-items:center;gap:10px;margin-bottom:15px;color:var(--text-main);font-size:15px;">
+          <input type="checkbox" id="newGiftIsNft"> Это NFT подарок?
+        </label>
+        <button class="admin-btn" onclick="addNewGift()">Добавить в каталог</button>
+        <h4 style="margin:20px 0 10px;font-size:16px;">Список подарков</h4>
+        <div id="adminGiftList" style="max-height:200px;overflow-y:auto;"></div>
+    </div>
+    <div id="adminTabUsers" style="display:none;">
+        <h4 style="margin-bottom:10px;font-size:16px;">Выдать данные</h4>
+        <input type="text" id="adminTarget" class="admin-input" placeholder="Юзернейм (без @)">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px;">
+            <button class="admin-btn" onclick="adminGiveStars()" style="margin-bottom:0;background:#FFD700;color:#000;">+100 Stars</button>
+            <button class="admin-btn" onclick="adminGiveMajor()" style="margin-bottom:0;background:#FFA500;color:#fff;">Мажор</button>
+        </div>
+        <input type="text" id="adminExtraUsername" class="admin-input" placeholder="Доп. юзернейм">
+        <button class="admin-btn" onclick="adminGiveUsername()">Выдать доп. юз</button>
+        <input type="text" id="adminCustomNumber" class="admin-input" placeholder="Кастомный номер">
+        <button class="admin-btn" onclick="adminGiveNumber()">Выдать номер</button>
+        <h4 style="margin:25px 0 10px;font-size:16px;color:var(--danger);">Управление аккаунтами</h4>
+        <div id="adminUsersList" style="max-height:200px; overflow-y:auto; margin-bottom:10px;"></div>
+        <button class="admin-btn danger" onclick="deleteAllButOwner()">Удалить всех, кроме Owner</button>
+    </div>
+  </div>
+</div>
+
+<!-- НАСТРОЙКИ -->
+<div class="settings-page" id="settingsPage">
+  <div class="settings-header">
+    <div class="btn-icon" onclick="closeSettings()"><i class="fas fa-arrow-left"></i></div>
+    <div class="settings-header-title">Настройки</div>
+  </div>
+  <div class="settings-profile-card" onclick="closeSettings(); showProfile('me')">
+    <div class="settings-avatar" id="settingsAvatar"><img src="https://i.pinimg.com/736x/8a/b2/47/8ab247f288fad7c3c66e5e39d30bb134.jpg"></div>
+    <div class="settings-profile-info">
+      <div class="settings-profile-name" id="settingsName">Имя</div>
+      <div class="settings-profile-username" id="settingsUsername">@username</div>
+    </div>
+    <div class="settings-row-chevron"><i class="fas fa-chevron-right"></i></div>
+  </div>
+  <div class="settings-section">
+    <div class="settings-section-header">Аккаунт</div>
+    <div class="settings-row" onclick="openAccountSwitcher()">
+      <div class="settings-row-icon blue"><i class="fas fa-user"></i></div>
+      <div class="settings-row-text"><div class="settings-row-title">Аккаунты</div><div class="settings-row-subtitle">Смена аккаунта (макс. 2)</div></div>
+      <div class="settings-row-chevron"><i class="fas fa-chevron-right"></i></div>
+    </div>
+    <div class="settings-row" onclick="openEditProfileModal()">
+      <div class="settings-row-icon green"><i class="fas fa-edit"></i></div>
+      <div class="settings-row-text"><div class="settings-row-title">Редактировать профиль</div><div class="settings-row-subtitle">Имя, фото, био</div></div>
+      <div class="settings-row-chevron"><i class="fas fa-chevron-right"></i></div>
+    </div>
+  </div>
+  <div class="settings-section">
+    <div class="settings-section-header">Оформление</div>
+    <div class="settings-row" onclick="toggleTheme()">
+      <div class="settings-row-icon blue"><i class="fas fa-moon"></i></div>
+      <div class="settings-row-text"><div class="settings-row-title">Тёмная тема</div><div class="settings-row-subtitle">Переключить оформление</div></div>
+    </div>
+    <div class="settings-row" onclick="clearCache()">
+      <div class="settings-row-icon gray"><i class="fas fa-broom"></i></div>
+      <div class="settings-row-text"><div class="settings-row-title">Очистить кэш</div><div class="settings-row-subtitle">Освободить место</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT PROFILE MODAL -->
+<div class="modal" id="editProfileModal">
+  <div class="modal-content">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:20px;">Редактировать профиль</h3>
+      <div class="btn-icon" onclick="closeModal('editProfileModal')"><i class="fas fa-times"></i></div>
+    </div>
+    <label style="font-size:12px;color:var(--text-muted);">Ник</label>
+    <input type="text" id="setNickname" class="admin-input">
+    <label style="font-size:12px;color:var(--text-muted);">Аватарка (URL)</label>
+    <input type="text" id="setAvatar" class="admin-input">
+    <label style="font-size:12px;color:var(--text-muted);">Био</label>
+    <input type="text" id="setBio" class="admin-input">
+    <button class="admin-btn" onclick="saveProfile()">Сохранить</button>
+  </div>
+</div>
+
+<!-- SEARCH -->
+<div class="modal" id="searchModal">
+  <div class="modal-content">
+    <h3 style="margin-bottom:20px;font-size:20px;">Поиск людей</h3>
+    <input type="text" id="searchInput" class="admin-input" placeholder="Введите @юзернейм..." oninput="doSearch()">
+    <div id="searchResults" style="max-height:300px;overflow-y:auto;margin-bottom:15px;"></div>
+    <button class="admin-btn danger" onclick="closeModal('searchModal')">Закрыть</button>
+  </div>
+</div>
+
+<!-- GIFT MENU -->
+<div class="gift-modal-overlay" id="giftMenuModal">
+  <div class="gift-modal-sheet">
+    <div class="gift-modal-header">
+      <div><div class="gift-modal-title">Подарки</div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:12px;">
+        <button class="gift-modal-close" onclick="closeGiftMenu()"><i class="fas fa-times"></i></button>
+        <div class="gift-modal-balance"><i class="fas fa-star"></i> <span id="giftModalBalance">0</span></div>
+      </div>
+    </div>
+    <div class="gift-section-label">Regular Gifts</div>
+    <div class="gift-cards-grid" id="regularGiftsGrid"></div>
+    <div class="gift-section-label">NFT Gifts</div>
+    <div class="gift-cards-grid" id="nftGiftsGrid"></div>
+  </div>
+</div>
+
+<!-- ACCOUNT SWITCHER SHEET -->
+<div class="acc-sheet-overlay" id="accSwitcherModal">
+  <div class="acc-sheet">
+    <div class="acc-sheet-title">Аккаунты</div>
+    <div id="accList"></div>
+    <button class="acc-add-btn" onclick="addAccount()"><i class="fas fa-plus"></i> Добавить аккаунт</button>
+    <div class="acc-limit-hint">Можно добавить до 2 аккаунтов</div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+<script>
+// === FIREBASE ===
+const firebaseConfig = {
+  apiKey: "AIzaSyCxS6mQ-90o6lBNaASSvsOQFOJW94fK3Ew",
+  authDomain: "sockergram.firebaseapp.com",
+  databaseURL: "https://sockergram-default-rtdb.firebaseio.com",
+  projectId: "sockergram",
+  storageBucket: "sockergram.firebasestorage.app",
+  messagingSenderId: "513254457360",
+  appId: "1:513254457360:web:289941496cfd32685e4a95"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+let currentUser=null, myProfile=null, usersList={}, channelsList={}, currentChatUser=null, currentChatType='user', messageListener=null, currentFolder='all', isLoginMode=true;
+const defaultAvatar = 'https://i.pinimg.com/736x/8a/b2/47/8ab247f288fad7c3c66e5e39d30bb134.jpg';
+
+// === AUTH ===
+function switchAuth(){
+  isLoginMode=!isLoginMode;
+  document.getElementById('authTitle').innerText=isLoginMode?'Вход в SockerGram':'Регистрация';
+  document.getElementById('authBtn').innerText=isLoginMode?'Войти':'Создать аккаунт';
+  document.getElementById('authSwitch').innerText=isLoginMode?'Нет аккаунта? Зарегистрироваться':'Уже есть аккаунт? Войти';
+  document.getElementById('authError').style.display='none';
+}
+
+async function doAuth(){
+  const u=document.getElementById('authUser').value.trim().toLowerCase();
+  const p=document.getElementById('authPass').value;
+  const err=document.getElementById('authError');
+  if(!u||!p){err.innerText='Заполните все поля';err.style.display='block';return;}
+  const email=`${u}@sockergram.app`;
+  try{
+    if(isLoginMode){
+      await auth.signInWithEmailAndPassword(email,p);
+    }else{
+      const cred=await auth.createUserWithEmailAndPassword(email,p);
+      let startStars=100;
+      let extraUsernames=[];
+      let isMajor=false;
+      
+      if(u==='owner'){
+          startStars=5000;
+          extraUsernames=['zxc','admin'];
+          isMajor=true;
+      }
+
+      await db.ref('users/'+cred.user.uid).set({
+        uid:cred.user.uid, username:u, nickname:u, avatar:defaultAvatar, bio:'Привет, я в SockerGram!',
+        stars:startStars, isMajor:isMajor, contacts:[], blocked:[], pinnedGifts:[], extraUsernames:extraUsernames, customNumber:null, regDate:Date.now()
+      });
+    }
+  }catch(error){
+    let msg='Ошибка';
+    if(error.code==='auth/user-not-found')msg='Не найден';
+    if(error.code==='auth/wrong-password')msg='Неверный пароль';
+    if(error.code==='auth/email-already-in-use')msg='Юз занят';
+    err.innerText=msg;err.style.display='block';
+  }
+}
+
+auth.onAuthStateChanged(user=>{
+  if(user){
+    currentUser=user;
+    document.getElementById('authScreen').style.display='none';
+    document.getElementById('sidebar').style.display='flex';
+    document.getElementById('chatArea').style.display='flex';
+    initApp();
+  }else{
+    currentUser=null;
+    document.getElementById('authScreen').style.display='flex';
+    document.getElementById('sidebar').style.display='none';
+    document.getElementById('chatArea').style.display='none';
+  }
+});
+
+async function initApp(){
+  db.ref('users/'+currentUser.uid).on('value',snap=>{
+    myProfile=snap.val();
+    if(!myProfile)return;
+    document.getElementById('giftModalBalance').innerText=myProfile.stars||0;
+    updateSettingsUI();
+    
+    if(myProfile.username === 'owner'){
+        document.getElementById('adminPanelBtn').style.display='flex';
+    } else {
+        document.getElementById('adminPanelBtn').style.display='none';
+    }
+  });
+  db.ref('users').on('value',snapshot=>{
+    usersList=snapshot.val()||{};
+    renderAdminUsersList();
+  });
+  db.ref('channels').on('value',snapshot=>{channelsList=snapshot.val()||{};});
+}
+
+// --- ИЗБРАННОЕ ---
+function openSavedMessages() {
+    currentChatUser = { uid: currentUser.uid, nickname: 'Избранное', username: 'saved', avatar: defaultAvatar };
+    currentChatType = 'saved';
+    document.getElementById('chatName').innerText = 'Избранное';
+    document.getElementById('chatStatus').innerText = 'Заметки для себя';
+    document.getElementById('chatHeaderAvatar').innerHTML = `<i class="fas fa-bookmark"></i>`;
+    if(window.innerWidth<768){document.getElementById('chatArea').classList.add('active');document.getElementById('sidebar').classList.add('hidden');}
+    loadMessages('saved', 'saved');
+}
+
+function openChat(user){
+  currentChatUser=user; currentChatType='user';
+  document.getElementById('chatName').innerHTML=(user.isMajor?'<span class="major-badge"><i class="fas fa-crown"></i></span>':'')+user.nickname;
+  document.getElementById('chatStatus').innerText='@'+user.username;
+  document.getElementById('chatHeaderAvatar').innerHTML=`<img src="${user.avatar||defaultAvatar}">`;
+  if(window.innerWidth<768){document.getElementById('chatArea').classList.add('active');document.getElementById('sidebar').classList.add('hidden');}
+  loadMessages(user.uid,'user');
+}
+
+function closeChat(){
+  document.getElementById('chatArea').classList.remove('active');
+  document.getElementById('sidebar').classList.remove('hidden');
+  currentChatUser=null;
+  if(messageListener)messageListener.off();
+}
+
+function loadMessages(otherUid,type){
+  const box=document.getElementById('messages'); box.innerHTML='';
+  if(messageListener)messageListener.off();
+  let chatId;
+  if(type === 'saved') chatId = 'saved_' + currentUser.uid;
+  else if(type==='user') chatId = [currentUser.uid,otherUid].sort().join('_');
+  else chatId = type+'_'+otherUid;
+
+  const ref=db.ref('messages/'+chatId).limitToLast(100);
+  messageListener=ref;
+  ref.on('child_added',snapshot=>{
+    const msg=snapshot.val();
+    const isMe=msg.sender===currentUser.uid;
+    const d=document.createElement('div');
+    d.className=`message ${isMe?'out':'in'}`;
+    d.innerHTML=`${msg.text||''} <span class="msg-time">${msg.time}</span>`;
+    box.appendChild(d);
+    box.scrollTop=box.scrollHeight;
+  });
+}
+
+function sendMsg(){
+  const inp=document.getElementById('msgInput');
+  if(!inp.value.trim()||!currentChatUser)return;
+  const now=new Date();
+  const time=`${now.getHours()}:${now.getMinutes().toString().padStart(2,'0')}`;
+  let chatId;
+  if(currentChatType === 'saved') chatId = 'saved_' + currentUser.uid;
+  else if(currentChatType==='user') chatId = [currentUser.uid,currentChatUser.uid].sort().join('_');
+  else chatId = currentChatType+'_'+currentChatUser.uid;
+  db.ref('messages/'+chatId).push({sender:currentUser.uid,text:inp.value.trim(),time,timestamp:firebase.database.ServerValue.TIMESTAMP});
+  inp.value='';
+}
+function handleEnter(e){if(e.key==='Enter')sendMsg();}
+
+// === ПРОФИЛЬ ===
+function showProfile(mode){
+  const user=mode==='me'?myProfile:currentChatUser;
+  if(!user)return;
+  let nameHtml = '';
+  if(user.isMajor){ nameHtml = '<span class="major-badge" style="margin-right:6px;margin-left:0;"><i class="fas fa-crown"></i></span>'; }
+  nameHtml += (user.nickname||user.username);
+  document.getElementById('profName').innerHTML = nameHtml;
+  document.getElementById('profAvatar').innerHTML=`<img src="${user.avatar||defaultAvatar}">`;
+  document.getElementById('profStatus').innerText=user.isMajor?'Аккаунт верифицирован':'был(а) недавно';
+  document.getElementById('profUsername').innerText='@'+(user.username||'user');
+  let extras='';
+  if(user.extraUsernames&&user.extraUsernames.length>0)extras='а также '+user.extraUsernames.map(u=>'@'+u).join(', ');
+  document.getElementById('profExtraUsernames').innerText=extras;
+  document.getElementById('profNumber').innerText=user.customNumber?'#'+user.customNumber:'Нет номера';
+  document.getElementById('profBio').innerText=user.bio||'Нет информации';
+  document.getElementById('profStars').innerText=(user.stars||0)+' Stars';
+  
+  if(user.isMajor) document.getElementById('verifiedFooter').style.display='flex';
+  else document.getElementById('verifiedFooter').style.display='none';
+
+  const actions=document.getElementById('profActions');
+  if(mode==='me'){
+    actions.innerHTML=`<button class="action-btn" onclick="openEditProfileModal()"><i class="fas fa-edit"></i> Изменить</button>`;
+    document.getElementById('btnContact').style.display='none';
+    document.getElementById('btnBlock').style.display='none';
+  }else{
+    actions.innerHTML=`<button class="action-btn" onclick="startCall(false)"><i class="fas fa-phone"></i> Звонок</button><button class="action-btn" onclick="startCall(true)"><i class="fas fa-video"></i> Видео</button><button class="action-btn" onclick="openGiftMenu()"><i class="fas fa-gift"></i> Подарок</button>`;
+    document.getElementById('btnContact').style.display='block';
+    document.getElementById('btnBlock').style.display='block';
+  }
+  renderProfileGifts(user.uid);
+  document.getElementById('profilePage').classList.add('show');
+}
+function closeProfilePage(){document.getElementById('profilePage').classList.remove('show');}
+
+async function renderProfileGifts(uid){
+  const grid=document.getElementById('giftGrid'); grid.innerHTML='';
+  const invSnap=await db.ref('users/'+uid+'/inventory').once('value');
+  const inventory=invSnap.val()||{};
+  const invItems=Object.values(inventory);
+  if(invItems.length===0){grid.innerHTML='<div class="empty-state">Нет подарков</div>';return;}
+  invItems.forEach(item=>{
+    const div=document.createElement('div');
+    div.className='gift-card';
+    div.innerHTML=`<img src="${item.url}" onerror="this.src='${defaultAvatar}'">`;
+    grid.appendChild(div);
+  });
+}
+
+// === МЕНЮ (BOTTOM SHEET) ===
+function openMenu(){ document.getElementById('menuSheetModal').classList.add('show'); }
+function closeMenuSheet(){ document.getElementById('menuSheetModal').classList.remove('show'); }
+
+// === НАСТРОЙКИ ===
+function openSettings(){ if(!myProfile)return; updateSettingsUI(); document.getElementById('settingsPage').classList.add('show'); }
+function closeSettings(){ document.getElementById('settingsPage').classList.remove('show'); }
+function updateSettingsUI(){
+  if(!myProfile)return;
+  document.getElementById('settingsName').innerText=myProfile.nickname||myProfile.username;
+  document.getElementById('settingsUsername').innerText='@'+myProfile.username;
+  document.getElementById('settingsAvatar').innerHTML=`<img src="${myProfile.avatar||defaultAvatar}">`;
+}
+function openEditProfileModal(){
+  if(!myProfile)return;
+  document.getElementById('setNickname').value=myProfile.nickname||'';
+  document.getElementById('setAvatar').value=myProfile.avatar||'';
+  document.getElementById('setBio').value=myProfile.bio||'';
+  document.getElementById('editProfileModal').classList.add('show');
+}
+async function saveProfile(){
+  const newNickname=document.getElementById('setNickname').value.trim();
+  const newAvatar=document.getElementById('setAvatar').value.trim();
+  const newBio=document.getElementById('setBio').value.trim();
+  if(!newNickname)return showToast('Ник обязателен');
+  await db.ref('users/'+currentUser.uid).update({nickname:newNickname,avatar:newAvatar||defaultAvatar,bio:newBio});
+  closeModal('editProfileModal');
+  showToast('Профиль обновлен');
+  updateSettingsUI();
+}
+
+// === РЕАЛЬНАЯ СМЕНА АККАУНТА (MULTI-APP) ===
+function openAccountSwitcher(){
+  renderAccounts();
+  document.getElementById('accSwitcherModal').classList.add('show');
+}
+
+async function renderAccounts(){
+  const list=document.getElementById('accList');
+  list.innerHTML='';
+  
+  let saved = JSON.parse(localStorage.getItem('sg_accounts') || '[]');
+  
+  if(myProfile && !saved.find(a => a.uid === currentUser.uid)) {
+      saved.push({
+          uid: currentUser.uid,
+          username: myProfile.username,
+          nickname: myProfile.nickname,
+          avatar: myProfile.avatar || defaultAvatar,
+          email: currentUser.email
+      });
+      localStorage.setItem('sg_accounts', JSON.stringify(saved));
+  }
+
+  saved.forEach(acc => {
+    const isActive = acc.uid === currentUser.uid;
+    const div=document.createElement('div');
+    div.className=`acc-item ${isActive?'active':''}`;
+    div.innerHTML=`
+      <div class="acc-item-avatar"><img src="${acc.avatar}"></div>
+      <div class="acc-item-info">
+        <div class="acc-item-name">${acc.nickname}</div>
+        <div class="acc-item-username">@${acc.username}</div>
+      </div>
+      ${isActive?'<div class="acc-item-check"><i class="fas fa-check"></i></div>':''}
+    `;
+    div.onclick=()=>{
+      if(isActive) return closeAccountSwitcher();
+      switchToAccount(acc.email);
+    };
+    list.appendChild(div);
+  });
+  
+  if(saved.length >= 2) {
+      document.querySelector('.acc-add-btn').style.display = 'none';
+      document.querySelector('.acc-limit-hint').innerText = 'Лимит 2 аккаунта исчерпан';
+  } else {
+      document.querySelector('.acc-add-btn').style.display = 'flex';
+      document.querySelector('.acc-limit-hint').innerText = 'Можно добавить до 2 аккаунтов';
+  }
+}
+
+async function switchToAccount(email) {
+    closeAccountSwitcher();
+    showToast('Переключение...');
+    const pass = prompt(`Введите пароль для входа в ${email.split('@')[0]}`);
+    if(!pass) return;
+    try {
+        await auth.signOut();
+        await auth.signInWithEmailAndPassword(email, pass);
+        showToast('Аккаунт сменен!');
+        setTimeout(() => location.reload(), 500);
+    } catch (e) {
+        showToast('Ошибка пароля');
+        location.reload();
+    }
+}
+
+function addAccount(){
+    closeAccountSwitcher();
+    auth.signOut();
+    location.reload();
+}
+
+function closeAccountSwitcher(){ document.getElementById('accSwitcherModal').classList.remove('show'); }
+
+// === АДМИНКА ===
+function openAdminPanel(){ if(!myProfile || myProfile.username !== 'owner') return; document.getElementById('adminModal').classList.add('show'); renderAdminGiftList(); renderAdminUsersList(); }
+function switchAdminTab(tab) {
+    document.getElementById('adminTabGifts').style.display = tab === 'gifts' ? 'block' : 'none';
+    document.getElementById('adminTabUsers').style.display = tab === 'users' ? 'block' : 'none';
+    document.querySelectorAll('[onclick^="switchAdminTab"]').forEach(el => { el.style.color = 'var(--text-muted)'; el.style.borderBottom = 'none'; });
+    event.target.style.color = 'var(--accent)'; event.target.style.borderBottom = '2px solid var(--accent)';
+    if(tab === 'users') renderAdminUsersList();
+}
+
+async function addNewGift(){
+    const name = document.getElementById('newGiftName').value.trim();
+    const url = document.getElementById('newGiftUrl').value.trim();
+    const price = parseInt(document.getElementById('newGiftPrice').value) || 0;
+    const isNft = document.getElementById('newGiftIsNft').checked;
+    if(!name || !url) return showToast('Заполните название и ссылку');
+    await db.ref('catalog_gifts').push({ name, url, price, isNft });
+    document.getElementById('newGiftName').value = ''; document.getElementById('newGiftUrl').value = ''; document.getElementById('newGiftPrice').value = '0'; document.getElementById('newGiftIsNft').checked = false;
+    showToast('Подарок добавлен!'); renderAdminGiftList();
+}
+
+async function renderAdminGiftList(){
+    const list = document.getElementById('adminGiftList'); list.innerHTML = '';
+    const snap = await db.ref('catalog_gifts').once('value');
+    const items = snap.val() || {};
+    if(Object.keys(items).length === 0){ list.innerHTML = '<div style="color:var(--text-muted);font-size:14px;">Пусто</div>'; return; }
+    Object.keys(items).forEach(key => {
+        const g = items[key];
+        const div = document.createElement('div');
+        div.style = 'display:flex; justify-content:space-between; align-items:center; padding:10px; background:var(--bg-panel); margin-bottom:8px; border-radius:8px;';
+        div.innerHTML = `<div style="display:flex; align-items:center; gap:10px;"><img src="${g.url}" style="width:30px; height:30px; object-fit:contain; background:#fff; border-radius:4px;"><div><div style="font-weight:bold; font-size:14px;">${g.name}</div><div style="font-size:12px; color:var(--gold);">${g.price} ⭐ ${g.isNft?'(NFT)':''}</div></div></div><button onclick="deleteGift('${key}')" style="background:var(--danger); border:none; color:#fff; padding:4px 8px; border-radius:4px; cursor:pointer;"><i class="fas fa-trash"></i></button>`;
+        list.appendChild(div);
+    });
+}
+async function deleteGift(key){ if(!confirm('Удалить?')) return; await db.ref('catalog_gifts/' + key).remove(); renderAdminGiftList(); showToast('Удалено'); }
+
+async function renderAdminUsersList() {
+    const list = document.getElementById('adminUsersList'); if(!list) return; list.innerHTML = '';
+    Object.values(usersList).forEach(u => {
+        if(u.username === 'owner') return;
+        const div = document.createElement('div');
+        div.style = 'display:flex; justify-content:space-between; align-items:center; padding:10px; background:var(--bg-panel); margin-bottom:8px; border-radius:8px;';
+        div.innerHTML = `<div style="display:flex; align-items:center; gap:10px;"><img src="${u.avatar||defaultAvatar}" style="width:30px; height:30px; border-radius:50%; object-fit:cover;"><div><div style="font-weight:bold; font-size:14px;">${u.nickname} ${u.isMajor?'👑':''}</div><div style="font-size:12px; color:var(--text-muted);">@${u.username}</div></div></div><button onclick="adminDeleteUser('${u.uid}', '${u.username}')" style="background:var(--danger); border:none; color:#fff; padding:4px 8px; border-radius:4px; cursor:pointer;"><i class="fas fa-trash"></i></button>`;
+        list.appendChild(div);
+    });
+    if(Object.values(usersList).length <= 1) list.innerHTML = '<div style="color:var(--text-muted);font-size:14px;text-align:center;padding:10px;">Пусто</div>';
+}
+async function adminDeleteUser(uid, username) { if(username === 'owner') return showToast('Нельзя удалить создателя'); if(!confirm(`Удалить @${username}?`)) return; await db.ref('users/' + uid).remove(); showToast(`Удален`); renderAdminUsersList(); }
+async function deleteAllButOwner() { if(!confirm('Удалить всех кроме owner?')) return; let count = 0; Object.values(usersList).forEach(async (u) => { if(u.username !== 'owner') { await db.ref('users/' + u.uid).remove(); count++; } }); showToast(`Удалено ${count}`); setTimeout(() => renderAdminUsersList(), 500); }
+
+async function adminGiveStars(){ const targetName = document.getElementById('adminTarget').value.trim().toLowerCase(); if(!targetName) return showToast('Введите юзернейм'); const targetUser = Object.values(usersList).find(u => u.username.toLowerCase() === targetName); if(!targetUser) return showToast('Не найден'); await db.ref('users/' + targetUser.uid).update({ stars: (targetUser.stars || 0) + 100 }); showToast(`+100 Stars для @${targetName}`); }
+async function adminGiveMajor(){ const targetName = document.getElementById('adminTarget').value.trim().toLowerCase(); if(!targetName) return showToast('Введите юзернейм'); const targetUser = Object.values(usersList).find(u => u.username.toLowerCase() === targetName); if(!targetUser) return showToast('Не найден'); await db.ref('users/' + targetUser.uid).update({ isMajor: true }); showToast(`Мажор выдан @${targetName}`); }
+async function adminGiveUsername(){ const targetName = document.getElementById('adminTarget').value.trim().toLowerCase(); const extraUser = document.getElementById('adminExtraUsername').value.trim().toLowerCase(); if(!targetName || !extraUser) return showToast('Заполните поля'); const targetUser = Object.values(usersList).find(u => u.username.toLowerCase() === targetName); if(!targetUser) return showToast('Не найден'); let extras = targetUser.extraUsernames || []; if(extras.includes(extraUser)) return showToast('Уже есть'); extras.push(extraUser); await db.ref('users/' + targetUser.uid).update({ extraUsernames: extras }); showToast(`Доп. юз @${extraUser} выдан`); document.getElementById('adminExtraUsername').value = ''; }
+async function adminGiveNumber(){ const targetName = document.getElementById('adminTarget').value.trim().toLowerCase(); const number = document.getElementById('adminCustomNumber').value.trim(); if(!targetName || !number) return showToast('Заполните поля'); const targetUser = Object.values(usersList).find(u => u.username.toLowerCase() === targetName); if(!targetUser) return showToast('Не найден'); await db.ref('users/' + targetUser.uid).update({ customNumber: number }); showToast(`Номер #${number} выдан`); document.getElementById('adminCustomNumber').value = ''; }
+
+function openSearch(){document.getElementById('searchModal').classList.add('show');document.getElementById('searchInput').focus();}
+async function doSearch(){
+  const q=document.getElementById('searchInput').value.toLowerCase().replace('@','');
+  const res=document.getElementById('searchResults'); res.innerHTML='';
+  if(!q)return;
+  Object.values(usersList).forEach(u=>{
+    if(u.uid===currentUser.uid)return;
+    if(u.username.toLowerCase().includes(q)){
+      const div=document.createElement('div');
+      div.style='padding:10px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;align-items:center;gap:10px;';
+      div.innerHTML=`<div class="avatar" style="width:30px;height:30px;"><img src="${u.avatar||defaultAvatar}"></div> <b>${u.nickname}</b> <span style="color:gray;">@${u.username}</span>`;
+      div.onclick=()=>{closeModal('searchModal');openChat(u);};
+      res.appendChild(div);
+    }
+  });
+}
+
+function openGiftMenu(){
+  if(!myProfile)return;
+  document.getElementById('giftModalBalance').innerText=myProfile.stars||0;
+  renderGiftModalGrids();
+  document.getElementById('giftMenuModal').classList.add('show');
+}
+function closeGiftMenu(){document.getElementById('giftMenuModal').classList.remove('show');}
+function renderGiftModalGrids(){
+  const regularGrid=document.getElementById('regularGiftsGrid'); const nftGrid=document.getElementById('nftGiftsGrid');
+  regularGrid.innerHTML=''; nftGrid.innerHTML='';
+  db.ref('catalog_gifts').once('value').then(snap=>{
+    const catalog=snap.val()||{}; const items=Object.values(catalog);
+    if(items.length===0){ regularGrid.innerHTML='<div class="empty-state" style="grid-column:1/-1;text-align:center;padding:20px;color:#7f91a4;">Пока нет подарков</div>'; nftGrid.innerHTML=''; return; }
+    let regularCount=0, nftCount=0;
+    items.forEach(gift=>{
+      const card=document.createElement('div'); card.className='gift-big-card';
+      card.innerHTML=`<img src="${gift.url}" onerror="this.src='${defaultAvatar}'"><div class="gift-name">${gift.name}</div><div class="gift-price"><i class="fas fa-star"></i> ${gift.price.toLocaleString()}</div>`;
+      card.onclick=()=>sendGift(gift);
+      if(gift.isNft){nftGrid.appendChild(card); nftCount++;} else {regularGrid.appendChild(card); regularCount++;}
+    });
+    if(regularCount===0) regularGrid.innerHTML='<div class="empty-state" style="grid-column:1/-1;text-align:center;padding:20px;color:#7f91a4;">Пока нет подарков</div>';
+    if(nftCount===0) nftGrid.innerHTML='<div class="empty-state" style="grid-column:1/-1;text-align:center;padding:20px;color:#7f91a4;">Пока нет подарков</div>';
+  });
+}
+async function sendGift(gift){
+  if(!myProfile)return;
+  if(myProfile.stars<gift.price){showToast('Нет звезд!');return;}
+  const target=prompt('Кому? (@юзернейм или "себе")','себе');
+  if(!target)return;
+  let targetUid='';
+  if(target.toLowerCase()==='себе'||target.toLowerCase()==='self'){ targetUid=currentUser.uid; }
+  else { const tUser=Object.values(usersList).find(u=>u.username.toLowerCase()===target.toLowerCase().replace('@','')); if(!tUser){showToast('Не найден');return;} targetUid=tUser.uid; }
+  await db.ref('users/'+currentUser.uid).update({stars:myProfile.stars-gift.price});
+  await db.ref('users/'+targetUid+'/inventory').push().set({giftId:gift.name,url:gift.url,from:myProfile.username,time:Date.now()});
+  closeGiftMenu(); showToast(`Подарок отправлен!`);
+}
+
+async function toggleContact(){ if(!currentChatUser||!myProfile)return; let contacts=myProfile.contacts||[]; const idx=contacts.indexOf(currentChatUser.uid); if(idx>-1){contacts.splice(idx,1);showToast('Удален');} else {if(currentChatUser.uid===currentUser.uid)return showToast('Нельзя себя'); contacts.push(currentChatUser.uid); showToast('Добавлен');} await db.ref('users/'+currentUser.uid).update({contacts}); }
+async function toggleBlock(){ if(!currentChatUser||!myProfile)return; if(currentChatUser.uid===currentUser.uid)return showToast('Нельзя себя'); let blocked=myProfile.blocked||[]; const idx=blocked.indexOf(currentChatUser.uid); if(idx>-1){blocked.splice(idx,1);showToast('Разблокирован');} else {blocked.push(currentChatUser.uid); showToast('Заблокирован');} await db.ref('users/'+currentUser.uid).update({blocked}); }
+
+function startCall(video){ showToast(video?'Видеозвонок...':'Аудиозвонок...'); }
+function toggleTheme() { document.body.classList.toggle('light'); localStorage.setItem('sg_theme', document.body.classList.contains('light') ? 'light' : 'dark'); }
+if(localStorage.getItem('sg_theme') === 'light') { document.body.classList.add('light'); }
+function clearCache() { if(!confirm('Очистить кэш?')) return; localStorage.clear(); showToast('Кэш очищен'); setTimeout(() => location.reload(), 1000); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+function showToast(msg){ const t=document.getElementById('toast'); t.innerText=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500); }
+function logout(){ localStorage.removeItem('sg_accounts'); auth.signOut(); location.reload(); }
+function toggleEmoji(){ showToast('Эмодзи'); }
+function toggleAttach(){ showToast('Медиа'); }
+function switchFolder(f, el){ document.querySelectorAll('.folder-tab').forEach(t=>t.classList.remove('active')); el.classList.add('active'); }
+</script>
+</body>
+</html>
