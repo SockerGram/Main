@@ -1,0 +1,1826 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>SockerGram</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root{
+  --bg-main:#05080a; --bg-sidebar:#0e1621; --bg-panel:#17212b; --bg-hover:#202b36; --bg-active:#2b5278;
+  --accent:#3390ec; --text-main:#fff; --text-muted:#7f91a4; --border:#101921; --msg-out:#2b5278; --msg-in:#17212b;
+  --danger:#e53935; --gold:#FFD700;
+}
+body.light{ --bg-main:#e6ebee; --bg-sidebar:#fff; --bg-panel:#f4f4f5; --bg-hover:#f0f0f0; --bg-active:#e3f2fd; --text-main:#000; --text-muted:#707579; --border:#e1e1e1; --msg-out:#effdde; --msg-in:#fff;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg-main);color:var(--text-main);height:100vh;height:100dvh;display:flex;overflow:hidden;position:relative;transition:.3s}
+::-webkit-scrollbar{width:5px} ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:4px}
+
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes slideLeft{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@keyframes popIn{0%{transform:scale(.8);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes notifPop{0%{transform:translateY(-20px) scale(.9);opacity:0}100%{transform:translateY(0) scale(1);opacity:1}}
+
+#authScreen{position:fixed;inset:0;background:var(--bg-main);display:flex;justify-content:center;align-items:center;z-index:9999;padding:20px}
+.auth-box{background:var(--bg-sidebar);padding:30px;border-radius:16px;width:100%;max-width:380px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.8);animation:popIn .4s}
+.auth-logo{width:90px;height:90px;border-radius:50%;margin-bottom:20px;object-fit:cover;border:2px solid var(--accent)}
+.auth-title{font-size:24px;margin-bottom:20px;font-weight:700}
+.auth-input{width:100%;padding:14px;background:var(--bg-main);border:1px solid var(--border);border-radius:8px;color:var(--text-main);margin-bottom:15px;outline:none;font-size:16px}
+.auth-btn{width:100%;padding:14px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;margin-bottom:10px}
+.auth-link{color:var(--accent);cursor:pointer;font-size:14px}
+.error-msg{color:var(--danger);font-size:14px;margin-bottom:10px;display:none}
+
+.sidebar{width:380px;min-width:300px;background:var(--bg-sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:10;transition:.3s}
+.chat-area{flex:1;display:flex;flex-direction:column;background:var(--bg-main);position:relative;transition:.3s}
+.header{height:60px;display:flex;align-items:center;padding:0 15px;gap:12px;border-bottom:1px solid var(--border);background:var(--bg-sidebar)}
+.header-logo{width:32px;height:32px;border-radius:50%;object-fit:cover}
+.btn-icon{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted);transition:.2s;font-size:18px;position:relative}
+.btn-icon:hover{background:var(--bg-hover);color:var(--text-main)}
+.btn-icon .notif-dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--danger)}
+
+.tabs-bar{display:flex;overflow-x:auto;padding:8px 12px;border-bottom:1px solid var(--border);scrollbar-width:none;gap:8px;background:var(--bg-sidebar)}
+.tabs-bar::-webkit-scrollbar{display:none}
+.tab-btn{padding:8px 14px;border-radius:18px;font-size:13px;cursor:pointer;white-space:nowrap;color:var(--text-muted);transition:.2s;background:transparent;border:none;display:flex;align-items:center;gap:6px}
+.tab-btn.active{background:var(--bg-active);color:var(--text-main);font-weight:600}
+
+.chat-list{flex:1;overflow-y:auto;padding:5px 0}
+.chat-item{display:flex;padding:10px 15px;cursor:pointer;transition:.2s;align-items:center;position:relative}
+.chat-item:hover{background:var(--bg-hover)}
+.chat-item.active{background:var(--bg-active)}
+.chat-item.unread{background:rgba(51,144,236,.08)}
+.avatar{width:54px;height:54px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;margin-right:12px;flex-shrink:0;overflow:hidden;position:relative}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.avatar .online-dot{position:absolute;bottom:2px;right:2px;width:12px;height:12px;border-radius:50%;background:#4CAF50;border:2px solid var(--bg-sidebar)}
+.chat-info{flex:1;overflow:hidden}
+.chat-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.chat-name{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center}
+.chat-time{font-size:12px;color:var(--text-muted);flex-shrink:0;margin-left:8px}
+.chat-bottom{display:flex;justify-content:space-between;align-items:center}
+.chat-preview{font-size:14px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-preview .typing{color:var(--accent);font-style:italic}
+.unread-badge{background:var(--accent);color:#fff;font-size:12px;font-weight:700;padding:2px 7px;border-radius:10px;min-width:22px;text-align:center}
+
+.chat-header{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--border);background:var(--bg-sidebar);cursor:pointer;flex-shrink:0}
+.chat-header-info{display:flex;align-items:center;gap:12px}
+.chat-title{font-weight:600;font-size:16px;display:flex;align-items:center}
+.chat-status{font-size:13px;color:var(--accent)}
+.messages-container{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:10px}
+.message{max-width:80%;padding:8px 12px;border-radius:12px;font-size:15px;position:relative;word-wrap:break-word;animation:fadeIn .2s}
+.message.in{background:var(--msg-in);align-self:flex-start;border-bottom-left-radius:4px}
+.message.out{background:var(--msg-out);align-self:flex-end;border-bottom-right-radius:4px}
+.msg-time{font-size:11px;color:rgba(255,255,255,.5);float:right;margin:5px 0 0 10px;display:flex;align-items:center;gap:3px}
+.msg-status-icon{font-size:11px}
+.msg-status-icon.sent{color:#7f91a4}
+.msg-status-icon.read{color:#3390ec}
+.input-area{padding:10px 15px;display:flex;align-items:center;gap:10px;background:var(--bg-sidebar);border-top:1px solid var(--border);padding-bottom:max(10px, env(safe-area-inset-bottom))}
+.input-box{flex:1;background:var(--bg-main);border-radius:20px;padding:10px 15px}
+.input-box input{background:transparent;border:none;outline:none;color:var(--text-main);width:100%;font-size:15px}
+
+.full-page{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--bg-main);z-index:500;display:none;flex-direction:column;overflow-y:auto}
+.full-page.show{display:flex;animation:slideLeft .25s cubic-bezier(.175,.885,.32,1.1)}
+.page-header{height:56px;display:flex;align-items:center;gap:10px;padding:0 15px;background:var(--bg-sidebar);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+.page-header-title{font-size:18px;font-weight:600}
+
+.profile-cover{padding:30px 20px 20px;text-align:center;background:linear-gradient(to bottom,rgba(51,144,236,.1),transparent)}
+.profile-avatar-big{width:100px;height:100px;border-radius:50%;background:var(--accent);margin:0 auto 15px;display:flex;align-items:center;justify-content:center;font-size:40px;color:#fff;overflow:hidden;border:2px solid var(--bg-main);box-shadow:0 5px 20px rgba(0,0,0,.3)}
+.profile-avatar-big img{width:100%;height:100%;object-fit:cover}
+.major-badge{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#FFA500);color:#000;font-size:11px;margin-right:8px;border:1px solid #fff}
+.profile-subtitle{color:var(--text-muted);font-size:14px;margin-top:5px}
+.profile-actions{display:flex;justify-content:center;gap:10px;margin-top:20px;flex-wrap:wrap}
+.action-btn{display:flex;flex-direction:column;align-items:center;gap:5px;background:var(--bg-panel);padding:10px 15px;border-radius:12px;cursor:pointer;color:var(--text-main);font-size:12px;border:none;min-width:80px}
+.action-btn i{font-size:18px}
+.profile-info-block{padding:0 20px;margin-bottom:15px;background:var(--bg-sidebar);border-radius:12px;margin:0 15px 15px}
+.info-item{padding:12px 0;border-bottom:1px solid var(--border)}
+.info-item:last-child{border-bottom:none}
+.info-label{font-size:12px;color:var(--text-muted);margin-bottom:4px}
+.info-value{font-size:15px}
+.link-text{color:var(--accent);cursor:pointer;font-size:15px;display:block;margin-top:10px;padding:12px 0;border-bottom:1px solid var(--border)}
+.link-text.danger{color:var(--danger)}
+.verified-footer{display:flex;align-items:center;justify-content:center;gap:8px;color:#7f91a4;font-size:13px;margin:20px auto 30px;padding:12px 20px;background:var(--bg-sidebar);border-radius:14px;width:fit-content}
+
+.gift-section{padding:10px 15px;display:flex;justify-content:center}
+.gift-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:350px;width:100%}
+.gift-card{background:var(--bg-panel);border-radius:8px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;border:1px solid var(--border);max-width:70px;max-height:70px}
+.gift-card img{width:80%;height:80%;object-fit:contain}
+.empty-state{grid-column:1/-1;text-align:center;color:var(--text-muted);padding:20px;font-size:13px}
+
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)}
+.overlay.show{display:flex}
+.sheet{background:var(--bg-sidebar);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:10px 0 30px;animation:slideUp .25s cubic-bezier(.175,.885,.32,1.1);max-height:85vh;overflow-y:auto;border-top:1px solid var(--border)}
+.sheet-header{display:flex;justify-content:space-between;align-items:center;padding:10px 20px;margin-bottom:10px}
+.sheet-title{font-size:22px;font-weight:700}
+.sheet-close{background:transparent;border:none;color:var(--text-muted);font-size:22px;cursor:pointer}
+.menu-sheet-item{display:flex;align-items:center;gap:16px;padding:16px 24px;font-size:16px;cursor:pointer}
+.menu-sheet-item:hover{background:var(--bg-hover)}
+.menu-sheet-item i{width:24px;text-align:center;font-size:20px;color:var(--text-muted)}
+.menu-sheet-divider{height:1px;background:var(--border);margin:6px 0}
+
+.gift-modal-balance{display:flex;align-items:center;gap:6px;font-size:20px;font-weight:700;color:var(--gold)}
+.gift-section-label{font-size:16px;font-weight:700;margin:15px 20px 10px}
+.gift-cards-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 20px}
+.gift-big-card{background:var(--bg-panel);border-radius:16px;padding:15px;display:flex;flex-direction:column;align-items:center;cursor:pointer;border:1px solid var(--border)}
+.gift-big-card.disabled{opacity:.45;cursor:not-allowed}
+.gift-big-card img{width:80px;height:80px;object-fit:contain;margin-bottom:10px}
+.gift-big-card .gift-name{font-size:14px;font-weight:600;text-align:center;margin-bottom:4px}
+.gift-big-card .gift-price{font-size:14px;font-weight:700;color:var(--gold);display:flex;align-items:center;gap:4px}
+
+.settings-section{margin-bottom:15px}
+.settings-row{display:flex;align-items:center;gap:14px;padding:14px 20px;background:var(--bg-sidebar);cursor:pointer;border-bottom:1px solid var(--border)}
+.settings-row:hover{background:var(--bg-hover)}
+.settings-row-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.settings-row-icon.blue{background:rgba(51,144,236,.15);color:#3390ec}
+.settings-row-icon.green{background:rgba(76,175,80,.15);color:#4CAF50}
+.settings-row-icon.gray{background:rgba(127,145,164,.15);color:#7f91a4}
+.settings-row-text{flex:1}
+.settings-row-title{font-size:16px}
+.settings-row-subtitle{font-size:13px;color:var(--text-muted);margin-top:2px}
+.settings-row-chevron{color:var(--text-muted);font-size:14px}
+
+.acc-item{display:flex;align-items:center;gap:14px;padding:14px 20px;cursor:pointer;border-bottom:1px solid var(--border)}
+.acc-item-avatar{width:48px;height:48px;border-radius:50%;background:var(--accent);overflow:hidden}
+.acc-item-avatar img{width:100%;height:100%;object-fit:cover}
+.acc-item-info{flex:1}
+.acc-item-name{font-size:16px;font-weight:600}
+.acc-item-username{font-size:13px;color:var(--text-muted)}
+.acc-add-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:calc(100% - 40px);margin:15px 20px;padding:14px;border-radius:12px;border:2px dashed var(--bg-active);background:transparent;color:var(--accent);font-size:16px;font-weight:600;cursor:pointer}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;justify-content:center;align-items:center;z-index:2000;backdrop-filter:blur(5px);padding:20px}
+.modal.show{display:flex}
+.modal-content{background:var(--bg-sidebar);width:100%;max-width:500px;border-radius:20px;padding:25px;max-height:90vh;overflow-y:auto}
+.admin-input{width:100%;padding:14px;background:var(--bg-main);border:1px solid var(--border);border-radius:10px;color:var(--text-main);margin-bottom:12px;font-size:16px;outline:none}
+.admin-btn{width:100%;padding:14px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;margin-bottom:12px;font-size:16px}
+.admin-btn.danger{background:var(--danger)}
+
+.avatar-upload{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:15px}
+.avatar-preview{width:90px;height:90px;border-radius:50%;background:var(--bg-main);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:36px;color:var(--text-muted);border:2px solid var(--border);cursor:pointer}
+.avatar-preview img{width:100%;height:100%;object-fit:cover}
+.avatar-upload-btns{display:flex;gap:10px}
+.avatar-upload-btns button{padding:8px 14px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:600}
+.btn-upload{background:var(--accent);color:#fff}
+.btn-remove-ava{background:var(--danger);color:#fff}
+
+.member-item{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--border)}
+.member-item img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.member-info{flex:1}
+.member-name{font-size:15px;font-weight:600}
+.member-username{font-size:13px;color:var(--text-muted)}
+.member-actions{display:flex;gap:6px}
+.member-actions button{background:var(--bg-panel);border:none;color:var(--text-main);padding:6px 10px;border-radius:8px;cursor:pointer;font-size:12px}
+
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--bg-panel);color:#fff;padding:12px 24px;border-radius:24px;z-index:9999;display:none;box-shadow:0 5px 15px rgba(0,0,0,.5);font-size:15px;border:1px solid var(--border);max-width:90%;text-align:center}
+.toast.show{display:block;animation:slideUp .3s}
+
+/* Всплывающее уведомление о новом сообщении */
+.inapp-notif{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--bg-sidebar);color:var(--text-main);padding:12px 18px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;gap:12px;min-width:280px;max-width:92%;border:1px solid var(--border);animation:notifPop .3s cubic-bezier(.175,.885,.32,1.275);cursor:pointer}
+.inapp-notif img{width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.inapp-notif .notif-body{flex:1;overflow:hidden}
+.inapp-notif .notif-from{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inapp-notif .notif-text{font-size:13px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+@media (max-width:768px){
+  .sidebar{width:100%;border-right:none;position:absolute;inset:0;z-index:10}
+  .chat-area{position:absolute;inset:0;z-index:20;transform:translateX(100%)}
+  .chat-area.active{transform:translateX(0)}
+  .sidebar.hidden{transform:translateX(-30%);opacity:0;pointer-events:none}
+  .back-btn{display:flex !important}
+}
+.back-btn{display:none}
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<div id="authScreen">
+  <div class="auth-box">
+    <img src="https://i.pinimg.com/736x/8a/b2/47/8ab247f288fad7c3c66e5e39d30bb134.jpg" class="auth-logo">
+    <div class="auth-title" id="authTitle">Вход в SockerGram</div>
+    <div id="authError" class="error-msg"></div>
+    <input type="text" id="authUser" class="auth-input" placeholder="Юзернейм (латиница)" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <input type="password" id="authPass" class="auth-input" placeholder="Пароль">
+    <button class="auth-btn" id="authBtn" onclick="doAuth()">Войти</button>
+    <div class="auth-link" id="authSwitch" onclick="switchAuth()">Нет аккаунта? Зарегистрироваться</div>
+  </div>
+</div>
+
+<div class="sidebar" id="sidebar" style="display:none;">
+  <div class="header">
+    <img src="https://i.pinimg.com/736x/8a/b2/47/8ab247f288fad7c3c66e5e39d30bb134.jpg" class="header-logo">
+    <div style="font-weight:700;font-size:18px;flex:1;">SockerGram</div>
+    <div class="btn-icon" onclick="openSearch()"><i class="fas fa-search"></i></div>
+    <div class="btn-icon" onclick="openCreateModal()"><i class="fas fa-plus"></i></div>
+    <div class="btn-icon" onclick="openMenu()"><i class="fas fa-ellipsis-v"></i></div>
+  </div>
+  <div class="tabs-bar" id="tabsBar">
+    <button class="tab-btn active" onclick="switchTab('all',this)"><i class="fas fa-list"></i> Все чаты</button>
+    <button class="tab-btn" onclick="switchTab('private',this)"><i class="fas fa-user"></i> Личные</button>
+    <button class="tab-btn" onclick="switchTab('group',this)"><i class="fas fa-users"></i> Группы</button>
+    <button class="tab-btn" onclick="switchTab('channel',this)"><i class="fas fa-bullhorn"></i> Каналы</button>
+  </div>
+  <div class="chat-list" id="chatList">
+    <div class="empty-state" style="padding:30px;">Выберите чат или начните новый</div>
+  </div>
+</div>
+
+<div class="chat-area" id="chatArea" style="display:none;">
+  <div class="chat-header">
+    <div class="chat-header-info" onclick="showProfile('other')">
+      <div class="btn-icon back-btn" onclick="event.stopPropagation(); closeChat()"><i class="fas fa-arrow-left"></i></div>
+      <div class="avatar" id="chatHeaderAvatar" style="width:40px;height:40px;"><i class="fas fa-user"></i></div>
+      <div>
+        <div class="chat-title" id="chatName">Выберите чат</div>
+        <div class="chat-status" id="chatStatus"></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:15px;color:var(--text-muted);">
+      <i class="fas fa-phone" onclick="startCall(false)"></i>
+      <i class="fas fa-video" onclick="startCall(true)"></i>
+    </div>
+  </div>
+  <div class="messages-container" id="messages"></div>
+  <div class="input-area" id="chatInputArea">
+    <div class="input-box">
+      <input type="text" id="msgInput" placeholder="Написать сообщение..." onkeypress="handleEnter(event)" oninput="onTyping()">
+    </div>
+    <div class="btn-icon" onclick="sendMsg()" style="color:var(--accent);"><i class="fas fa-paper-plane"></i></div>
+  </div>
+</div>
+
+<div class="full-page" id="profilePage">
+  <div class="page-header">
+    <div class="btn-icon" onclick="closeProfilePage()"><i class="fas fa-arrow-left"></i></div>
+    <div class="page-header-title" id="profName">Профиль</div>
+  </div>
+  <div class="profile-cover">
+    <div class="profile-avatar-big" id="profAvatar"><i class="fas fa-user"></i></div>
+    <div class="profile-subtitle" id="profStatus">был(а) недавно</div>
+    <div class="profile-actions" id="profActions"></div>
+  </div>
+  <div class="profile-info-block">
+    <div class="info-item">
+      <div class="info-label">Имя пользователя</div>
+      <div class="info-value" id="profUsername" style="color:var(--accent);">@user</div>
+      <div class="info-value" id="profExtraUsernames" style="font-size:13px;color:var(--text-muted);"></div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">Номер</div>
+      <div class="info-value" id="profNumber" style="color:var(--gold);font-weight:700;">Нет номера</div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">Био</div>
+      <div class="info-value" id="profBio">Нет информации</div>
+    </div>
+    <div class="info-item" style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <div class="info-label">Баланс</div>
+        <div class="info-value" id="profStars" style="color:var(--gold);font-weight:700;">0 Stars</div>
+      </div>
+      <i class="fas fa-star" style="color:var(--gold);font-size:20px;"></i>
+    </div>
+    <span class="link-text" id="btnContact" onclick="toggleContact()"><i class="fas fa-user-plus"></i> Добавить в контакты</span>
+    <span class="link-text danger" id="btnBlock" onclick="toggleBlock()"><i class="fas fa-ban"></i> Заблокировать</span>
+  </div>
+  <div class="gift-section"><div class="gift-grid" id="giftGrid"></div></div>
+  <div class="verified-footer" id="verifiedFooter" style="display:none;">
+    <i class="fas fa-certificate"></i> Аккаунт верифицирован организацией «Major».
+  </div>
+</div>
+
+<div class="full-page" id="settingsPage">
+  <div class="page-header">
+    <div class="btn-icon" onclick="closeSettings()"><i class="fas fa-arrow-left"></i></div>
+    <div class="page-header-title">Настройки</div>
+  </div>
+  <div style="padding:20px; text-align:center;">
+    <div class="profile-avatar-big" id="settingsAvatar" style="width:80px;height:80px;margin:0 auto 10px;"><i class="fas fa-user"></i></div>
+    <div style="font-size:18px;font-weight:700;" id="settingsName">Имя</div>
+    <div style="font-size:14px;color:var(--accent);margin-top:2px;" id="settingsUsername">@username</div>
+  </div>
+  <div class="settings-section">
+    <div class="settings-row" onclick="openEditProfileModal()">
+      <div class="settings-row-icon green"><i class="fas fa-edit"></i></div>
+      <div class="settings-row-text"><div class="settings-row-title">Редактировать профиль</div><div class="settings-row-subtitle">Имя, фото, био, юзернейм</div></div>
+      <div class="settings-row-chevron"><i class="fas fa-chevron-right"></i></div>
+    </div>
+    <div class="settings-row" onclick="openAccountSwitcher()">
+      <div class="settings-row-icon blue"><i class="fas fa-user"></i></div>
+      <div class="settings-row-text"><div class="settings-row-title">Аккаунты</div><div class="settings-row-subtitle">Смена аккаунта</div></div>
+      <div class="settings-row-chevron"><i class="fas fa-chevron-right"></i></div>
+    </div>
+    <div class="settings-row" onclick="toggleTheme()">
+      <div class="settings-row-icon blue"><i class="fas fa-moon"></i></div>
+      <div class="settings-row-text"><div class="settings-row-title">Тёмная тема</div><div class="settings-row-subtitle">Переключить оформление</div></div>
+    </div>
+    <div class="settings-row" onclick="clearCache()">
+      <div class="settings-row-icon gray"><i class="fas fa-broom"></i></div>
+      <div class="settings-row-text"><div class="settings-row-title">Очистить кэш</div><div class="settings-row-subtitle">Освободить место</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="menuSheetModal">
+  <div class="sheet">
+    <div class="menu-sheet-item" onclick="showProfile('me'); closeMenuSheet()"><i class="fas fa-user"></i> Профиль</div>
+    <div class="menu-sheet-item" onclick="openGiftMenu(); closeMenuSheet()"><i class="fas fa-gift"></i> Подарки</div>
+    <div class="menu-sheet-item" id="adminPanelBtn" onclick="openAdminPanel(); closeMenuSheet()" style="display:none; color:var(--gold);"><i class="fas fa-crown" style="color:var(--gold);"></i> Панель создателя</div>
+    <div class="menu-sheet-divider"></div>
+    <div class="menu-sheet-item" onclick="openSettings(); closeMenuSheet()"><i class="fas fa-cog"></i> Настройки</div>
+    <div class="menu-sheet-divider"></div>
+    <div class="menu-sheet-item" onclick="logout()" style="color:var(--danger);"><i class="fas fa-sign-out-alt" style="color:var(--danger);"></i> Выйти</div>
+  </div>
+</div>
+
+<div class="overlay" id="giftMenuModal">
+  <div class="sheet">
+    <div class="sheet-header">
+      <div class="sheet-title">Подарки</div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+        <button class="sheet-close" onclick="closeGiftMenu()"><i class="fas fa-times"></i></button>
+        <div class="gift-modal-balance"><i class="fas fa-star"></i> <span id="giftModalBalance">0</span></div>
+      </div>
+    </div>
+    <div class="gift-section-label">Regular Gifts</div>
+    <div class="gift-cards-grid" id="regularGiftsGrid"><div class="empty-state" style="grid-column:1/-1;">Загрузка...</div></div>
+    <div class="gift-section-label">NFT Gifts</div>
+    <div class="gift-cards-grid" id="nftGiftsGrid"><div class="empty-state" style="grid-column:1/-1;">Загрузка...</div></div>
+  </div>
+</div>
+
+<div class="overlay" id="accSwitcherModal">
+  <div class="sheet">
+    <div class="sheet-header">
+      <div class="sheet-title">Аккаунты</div>
+      <button class="sheet-close" onclick="closeAccountSwitcher()"><i class="fas fa-times"></i></button>
+    </div>
+    <div id="accList"></div>
+    <button class="acc-add-btn" onclick="addAccount()"><i class="fas fa-plus"></i> Добавить аккаунт</button>
+  </div>
+</div>
+
+<div class="modal" id="editProfileModal">
+  <div class="modal-content">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:20px;">Редактировать профиль</h3>
+      <div class="btn-icon" onclick="closeModal('editProfileModal')"><i class="fas fa-times"></i></div>
+    </div>
+    <div class="avatar-upload">
+      <div class="avatar-preview" id="profileAvatarPreview" onclick="document.getElementById('profileAvatarFile').click()"></div>
+      <div class="avatar-upload-btns">
+        <button class="btn-upload" onclick="document.getElementById('profileAvatarFile').click()">Загрузить фото</button>
+        <button class="btn-remove-ava" onclick="removeProfileAvatar()">Удалить</button>
+      </div>
+      <input type="file" id="profileAvatarFile" accept="image/*" style="display:none" onchange="handleProfileAvatar(this)">
+    </div>
+    <label style="font-size:12px;color:var(--text-muted);">Ник</label>
+    <input type="text" id="setNickname" class="admin-input">
+    <label style="font-size:12px;color:var(--text-muted);">Юзернейм (только латиница, цифры, _)</label>
+    <input type="text" id="setUsername" class="admin-input" placeholder="новый_юзернейм" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label style="font-size:12px;color:var(--text-muted);">Био</label>
+    <input type="text" id="setBio" class="admin-input">
+    <button class="admin-btn" onclick="saveProfile()">Сохранить</button>
+  </div>
+</div>
+
+<div class="modal" id="searchModal">
+  <div class="modal-content">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:20px;">Поиск людей</h3>
+      <div class="btn-icon" onclick="closeModal('searchModal')"><i class="fas fa-times"></i></div>
+    </div>
+    <input type="text" id="searchInput" class="admin-input" placeholder="Введите @юзернейм или имя..." oninput="doSearch()">
+    <div id="searchResults" style="max-height:300px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<div class="modal" id="createChatModal">
+  <div class="modal-content">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:20px;" id="createTitle">Создать группу</h3>
+      <div class="btn-icon" onclick="closeModal('createChatModal')"><i class="fas fa-times"></i></div>
+    </div>
+    <div class="avatar-upload">
+      <div class="avatar-preview" id="groupAvatarPreview" onclick="document.getElementById('groupAvatarFile').click()"><i class="fas fa-users"></i></div>
+      <div class="avatar-upload-btns">
+        <button class="btn-upload" onclick="document.getElementById('groupAvatarFile').click()">Загрузить фото</button>
+        <button class="btn-remove-ava" onclick="removeGroupAvatar()">Удалить</button>
+      </div>
+      <input type="file" id="groupAvatarFile" accept="image/*" style="display:none" onchange="handleGroupAvatar(this)">
+    </div>
+    <input type="text" id="createName" class="admin-input" placeholder="Название">
+    <input type="text" id="createDesc" class="admin-input" placeholder="Описание">
+    <h4 style="margin:15px 0 10px;font-size:15px;">Выберите участников</h4>
+    <input type="text" id="memberSearch" class="admin-input" placeholder="Поиск..." oninput="filterMembers()">
+    <div id="membersList" style="max-height:200px;overflow-y:auto;margin-bottom:10px;"></div>
+    <button class="admin-btn" onclick="createChat()">Создать</button>
+  </div>
+</div>
+
+<div class="modal" id="groupInfoModal">
+  <div class="modal-content">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:20px;" id="groupInfoTitle">Группа</h3>
+      <div class="btn-icon" onclick="closeModal('groupInfoModal')"><i class="fas fa-times"></i></div>
+    </div>
+    <div class="avatar-upload">
+      <div class="avatar-preview" id="groupInfoAvatar" onclick="document.getElementById('groupInfoAvatarFile').click()"><i class="fas fa-users"></i></div>
+      <div class="avatar-upload-btns">
+        <button class="btn-upload" onclick="document.getElementById('groupInfoAvatarFile').click()">Загрузить фото</button>
+        <button class="btn-remove-ava" onclick="removeGroupInfoAvatar()">Удалить</button>
+      </div>
+      <input type="file" id="groupInfoAvatarFile" accept="image/*" style="display:none" onchange="handleGroupInfoAvatar(this)">
+    </div>
+    <label style="font-size:12px;color:var(--text-muted);">Название</label>
+    <input type="text" id="groupInfoName" class="admin-input">
+    <label style="font-size:12px;color:var(--text-muted);">Описание</label>
+    <input type="text" id="groupInfoDesc" class="admin-input">
+    <button class="admin-btn" onclick="saveGroupInfo()">Сохранить</button>
+    <h4 style="margin:20px 0 10px;font-size:15px;">Участники</h4>
+    <div id="groupMembersList" style="max-height:250px;overflow-y:auto;margin-bottom:10px;"></div>
+    <h4 style="margin:20px 0 10px;font-size:15px;">Пригласительная ссылка</h4>
+    <div style="display:flex;gap:10px;margin-bottom:10px;">
+      <input type="text" id="groupInviteLink" class="admin-input" readonly style="margin-bottom:0;">
+      <button class="admin-btn" style="width:auto;padding:0 20px;margin-bottom:0;" onclick="copyInviteLink()">Копировать</button>
+    </div>
+    <button class="admin-btn danger" onclick="leaveGroup()">Выйти из группы</button>
+  </div>
+</div>
+
+<div class="modal" id="adminModal">
+  <div class="modal-content">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="font-size:20px;color:var(--gold);"><i class="fas fa-crown"></i> Панель создателя</h3>
+      <div class="btn-icon" onclick="closeModal('adminModal')"><i class="fas fa-times"></i></div>
+    </div>
+    <div style="display:flex;gap:15px;margin-bottom:20px;border-bottom:1px solid var(--border);padding-bottom:10px;">
+      <div id="tabBtnGifts" style="cursor:pointer;color:var(--accent);font-weight:bold;border-bottom:2px solid var(--accent);padding-bottom:5px;" onclick="switchAdminTab('gifts')">Подарки</div>
+      <div id="tabBtnUsers" style="cursor:pointer;color:var(--text-muted);font-weight:bold;padding-bottom:5px;" onclick="switchAdminTab('users')">Пользователи</div>
+    </div>
+    <div id="adminTabGifts">
+      <input type="hidden" id="editGiftId">
+      <input type="text" id="newGiftName" class="admin-input" placeholder="Название">
+      <input type="text" id="newGiftUrl" class="admin-input" placeholder="Ссылка на картинку">
+      <input type="number" id="newGiftPrice" class="admin-input" placeholder="Цена (Stars)">
+      <label style="display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:15px;">
+        <input type="checkbox" id="newGiftIsNft" onchange="toggleNftFields()"> Это NFT?
+      </label>
+      <div id="nftLimitFields" style="display:none;">
+        <input type="number" id="newGiftSupply" class="admin-input" placeholder="Саплай (0 = ∞)">
+        <input type="number" id="newGiftUserLimit" class="admin-input" placeholder="Лимит на юзера (0 = ∞)">
+        <select id="newGiftLimitPeriod" class="admin-input">
+          <option value="forever">Навсегда</option>
+          <option value="day">День</option>
+          <option value="week">Неделя</option>
+          <option value="month">Месяц</option>
+        </select>
+      </div>
+      <button class="admin-btn" onclick="addNewGift()" id="giftSaveBtn">Добавить</button>
+      <button class="admin-btn danger" onclick="cancelEditGift()" id="giftCancelBtn" style="display:none;">Отмена</button>
+      <div id="adminGiftList" style="max-height:200px;overflow-y:auto;"></div>
+    </div>
+    <div id="adminTabUsers" style="display:none;">
+      <input type="text" id="adminTarget" class="admin-input" placeholder="Юзернейм (без @)">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px;">
+        <button class="admin-btn" onclick="adminGiveStars()" style="margin-bottom:0;background:#FFD700;color:#000;">+100 Stars</button>
+        <button class="admin-btn" onclick="adminGiveMajor()" style="margin-bottom:0;background:#FFA500;color:#fff;">Мажор</button>
+      </div>
+      <input type="text" id="adminExtraUsername" class="admin-input" placeholder="Доп. юзернейм">
+      <button class="admin-btn" onclick="adminGiveUsername()">Выдать доп. юз</button>
+      <input type="text" id="adminCustomNumber" class="admin-input" placeholder="Кастомный номер (без #)">
+      <button class="admin-btn" onclick="adminGiveNumber()">Выдать номер</button>
+      <h4 style="margin:20px 0 10px;font-size:15px;color:var(--danger);">Управление аккаунтами</h4>
+      <div id="adminUsersList" style="max-height:200px;overflow-y:auto;margin-bottom:10px;"></div>
+      <button class="admin-btn danger" onclick="deleteAllButOwner()">Удалить всех, кроме Owner</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCxS6mQ-90o6lBNaASSvsOQFOJW94fK3Ew",
+  authDomain: "sockergram.firebaseapp.com",
+  databaseURL: "https://sockergram-default-rtdb.firebaseio.com",
+  projectId: "sockergram",
+  storageBucket: "sockergram.firebasestorage.app",
+  messagingSenderId: "513254457360",
+  appId: "1:513254457360:web:289941496cfd32685e4a95"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+let currentUser=null, myProfile=null, usersList={}, groupsList={}, channelsList={};
+let currentChatUser=null, currentChatType='user', messageListener=null;
+let currentTab='all', isLoginMode=true;
+let currentGiftsCatalog={}, myNftPurchases={}, giftsLoaded=false;
+let giftLimitTimer=null, catalogListenerAttached=false;
+let pendingProfileAvatar=null, pendingGroupAvatar=null, pendingGroupInfoAvatar=null;
+let currentEditingGroupId=null, currentGroupMembers=[];
+let typingTimeout=null, typingListeners=[];
+let myChats = {}; // chatId -> true (все чаты, где я участвую)
+let chatsListenerAttached = false;
+const defaultAvatar = 'https://i.pinimg.com/736x/8a/b2/47/8ab247f288fad7c3c66e5e39d30bb134.jpg';
+
+// === ВАЛИДАЦИЯ ЮЗЕРНЕЙМА ===
+function validateUsername(u){
+  const s = String(u || '').toLowerCase().trim();
+  if(!s) return 'Введите юзернейм';
+  if(s.length < 3) return 'Минимум 3 символа';
+  if(s.length > 20) return 'Максимум 20 символов';
+  if(!/^[a-z0-9_]+$/.test(s)) return 'Только латинские буквы, цифры и _';
+  return null;
+}
+
+async function isUsernameTaken(username, excludeUid = null) {
+  const u = String(username || '').toLowerCase().trim();
+  if(!u) return true;
+  const usersSnap = await db.ref('users').once('value');
+  const users = usersSnap.val() || {};
+  for (const uid of Object.keys(users)) {
+    if (excludeUid && uid === excludeUid) continue;
+    const x = users[uid];
+    if((x.username || '').toLowerCase() === u) return true;
+    if(Array.isArray(x.extraUsernames)){
+      for(const ex of x.extraUsernames){
+        if(String(ex).toLowerCase() === u) return true;
+      }
+    }
+  }
+  const groupsSnap = await db.ref('groups').once('value');
+  const groups = groupsSnap.val() || {};
+  for (const gid of Object.keys(groups)) {
+    if(groups[gid].username && String(groups[gid].username).toLowerCase() === u) return true;
+  }
+  const channelsSnap = await db.ref('channels').once('value');
+  const channels = channelsSnap.val() || {};
+  for (const cid of Object.keys(channels)) {
+    if(channels[cid].username && String(channels[cid].username).toLowerCase() === u) return true;
+  }
+  return false;
+}
+
+// === AUTH ===
+function switchAuth(){
+  isLoginMode=!isLoginMode;
+  document.getElementById('authTitle').innerText=isLoginMode?'Вход в SockerGram':'Регистрация';
+  document.getElementById('authBtn').innerText=isLoginMode?'Войти':'Создать аккаунт';
+  document.getElementById('authSwitch').innerText=isLoginMode?'Нет аккаунта? Зарегистрироваться':'Уже есть аккаунт? Войти';
+  document.getElementById('authError').style.display='none';
+}
+
+async function doAuth(){
+  const rawU = document.getElementById('authUser').value;
+  const p=document.getElementById('authPass').value;
+  const err=document.getElementById('authError');
+  err.style.display='none';
+
+  if(!isLoginMode){
+    const vErr = validateUsername(rawU);
+    if(vErr){ err.innerText = vErr; err.style.display='block'; return; }
+  }
+
+  const u = rawU.trim().toLowerCase();
+  if(!u || !p){ err.innerText='Заполните все поля'; err.style.display='block'; return; }
+
+  const email = `${u}@sockergram.app`;
+
+  try{
+    if(isLoginMode){
+      await auth.signInWithEmailAndPassword(email,p);
+    }else{
+      const taken = await isUsernameTaken(u);
+      if(taken){
+        err.innerText = 'Этот юзернейм уже занят';
+        err.style.display='block';
+        return;
+      }
+      const reserved = ['admin','zxc','sockergram','support','system','owner'];
+      if(reserved.includes(u) && u !== 'owner'){
+        err.innerText = 'Этот юзернейм зарезервирован';
+        err.style.display='block';
+        return;
+      }
+      const cred = await auth.createUserWithEmailAndPassword(email,p);
+      let startStars=100, extraUsernames=[], isMajor=false;
+      if(u==='owner'){ startStars=5000; extraUsernames=['zxc','admin','sockergram']; isMajor=true; }
+
+      await db.ref('users/'+cred.user.uid).set({
+        uid:cred.user.uid, username:u, nickname:u, avatar:defaultAvatar,
+        bio:'Привет, я в SockerGram!', stars:startStars, isMajor:isMajor,
+        contacts:[], blocked:[], extraUsernames, customNumber:null,
+        regDate:Date.now(), lastSeen:Date.now(), isOnline:true
+      });
+    }
+  }catch(error){
+    let msg='Ошибка';
+    if(error.code==='auth/user-not-found') msg='Не найден';
+    if(error.code==='auth/wrong-password') msg='Неверный пароль';
+    if(error.code==='auth/email-already-in-use') msg='Этот юзернейм уже занят';
+    if(error.code==='auth/invalid-email') msg='Некорректный юзернейм';
+    err.innerText=msg; err.style.display='block';
+  }
+}
+
+auth.onAuthStateChanged(user=>{
+  if(user){
+    currentUser=user;
+    document.getElementById('authScreen').style.display='none';
+    document.getElementById('sidebar').style.display='flex';
+    document.getElementById('chatArea').style.display='flex';
+    initApp();
+  }else{
+    currentUser=null;
+    document.getElementById('authScreen').style.display='flex';
+    document.getElementById('sidebar').style.display='none';
+    document.getElementById('chatArea').style.display='none';
+  }
+});
+
+async function initApp(){
+  db.ref('users/'+currentUser.uid).update({ lastSeen: Date.now(), isOnline: true });
+  window.addEventListener('beforeunload', ()=>{
+    db.ref('users/'+currentUser.uid).update({ isOnline: false, lastSeen: Date.now() });
+  });
+
+  db.ref('users/'+currentUser.uid).on('value',snap=>{
+    myProfile=snap.val();
+    if(!myProfile)return;
+    document.getElementById('giftModalBalance').innerText=myProfile.stars||0;
+    updateSettingsUI();
+    document.getElementById('adminPanelBtn').style.display = myProfile.username === 'owner' ? 'flex' : 'none';
+  });
+
+  db.ref('users').on('value',snapshot=>{
+    usersList=snapshot.val()||{};
+    renderChatList();
+    renderAdminUsersList();
+  });
+  db.ref('groups').on('value',snapshot=>{
+    groupsList=snapshot.val()||{};
+    renderChatList();
+  });
+  db.ref('channels').on('value',snapshot=>{
+    channelsList=snapshot.val()||{};
+    renderChatList();
+  });
+  db.ref('users/'+currentUser.uid+'/nftPurchases').on('value', snap=>{
+    myNftPurchases = snap.val() || {};
+  });
+
+  // Загружаем список моих чатов (с кем есть переписка)
+  loadMyChats();
+
+  if(!catalogListenerAttached){
+    catalogListenerAttached = true;
+    db.ref('catalog_gifts').on('value', snap => {
+      currentGiftsCatalog = snap.val() || {};
+      giftsLoaded = true;
+      if(document.getElementById('giftMenuModal').classList.contains('show')) renderGiftModalGrids();
+      if(document.getElementById('adminModal').classList.contains('show')) renderAdminGiftList();
+    });
+  }
+
+  // Запрос разрешения на системные уведомления
+  try {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  } catch(e){}
+}
+
+// === ЗАГРУЗКА СПИСКА МОИХ ЧАТОВ ===
+function loadMyChats(){
+  // Слушаем messages: если появилось сообщение с моим участием — добавляем чат в список
+  db.ref('messages').on('value', snapshot => {
+    const all = snapshot.val() || {};
+    const found = {};
+    Object.keys(all).forEach(chatId => {
+      if(chatId === 'saved_' + currentUser.uid) { found[chatId] = true; return; }
+      if(chatId.startsWith('group_')) {
+        const gid = chatId.replace('group_','');
+        const g = groupsList[gid];
+        if(g && g.members && g.members.includes(currentUser.uid)) found[chatId] = true;
+      } else if(chatId.startsWith('channel_')) {
+        found[chatId] = true;
+      } else {
+        // личный чат: uid1_uid2
+        const parts = chatId.split('_');
+        if(parts.includes(currentUser.uid)) found[chatId] = true;
+      }
+    });
+    myChats = found;
+    renderChatList();
+  });
+}
+
+// === ВКЛАДКИ ===
+function switchTab(tab, el){
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderChatList();
+}
+
+// === СПИСОК ЧАТОВ ===
+function renderChatList(){
+  const list = document.getElementById('chatList');
+  const items = [];
+
+  // Избранное всегда
+  items.push({ type: 'saved' });
+
+  if(currentTab === 'all' || currentTab === 'private'){
+    Object.values(usersList).forEach(u => {
+      if(u.uid === currentUser.uid) return;
+      const chatId = [currentUser.uid, u.uid].sort().join('_');
+      if(myChats[chatId]){
+        items.push({ type: 'private', user: u, chatId });
+      }
+    });
+  }
+  if(currentTab === 'all' || currentTab === 'group'){
+    Object.values(groupsList).forEach(g => {
+      if(g.members && g.members.includes(currentUser.uid)){
+        items.push({ type: 'group', group: g });
+      }
+    });
+  }
+  if(currentTab === 'all' || currentTab === 'channel'){
+    Object.values(channelsList).forEach(c => {
+      items.push({ type: 'channel', channel: c });
+    });
+  }
+
+  list.innerHTML = '';
+  items.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'chat-item';
+    
+    let avatar, name, status, lastMsg, time, unread, isOnline = false;
+    let chatId;
+
+    if(item.type === 'saved'){
+      avatar = defaultAvatar;
+      name = 'Избранное';
+      status = 'Заметки для себя';
+      chatId = 'saved_' + currentUser.uid;
+      lastMsg = lastMessagesCache[chatId] || 'Заметки для себя';
+      time = lastMessagesTimeCache[chatId] || '';
+      unread = 0;
+    } else if(item.type === 'private'){
+      const u = item.user;
+      avatar = u.avatar || defaultAvatar;
+      name = u.nickname || u.username;
+      isOnline = !!u.isOnline;
+      status = isOnline ? 'в сети' : (u.lastSeen ? 'был(а) ' + formatLastSeen(u.lastSeen) : 'был(а) недавно');
+      chatId = item.chatId;
+    } else if(item.type === 'group'){
+      const g = item.group;
+      avatar = g.avatar || defaultAvatar;
+      name = g.name;
+      status = `${g.members ? g.members.length : 0} участников`;
+      chatId = 'group_' + g.id;
+    } else {
+      const c = item.channel;
+      avatar = c.avatar || defaultAvatar;
+      name = c.name;
+      status = '@' + (c.username || '');
+      chatId = 'channel_' + c.id;
+    }
+
+    if(item.type !== 'saved'){
+      lastMsg = lastMessagesCache[chatId] || 'Нет сообщений';
+      time = lastMessagesTimeCache[chatId] || '';
+      unread = unreadCountsCache[chatId] || 0;
+    }
+
+    const typing = typingUsersCache[chatId];
+    const previewHtml = typing ? `<span class="typing">печатает...</span>` : lastMsg;
+
+    if(unread > 0) div.classList.add('unread');
+
+    div.innerHTML = `
+      <div class="avatar">
+        ${item.type === 'saved' ? '<i class="fas fa-bookmark" style="font-size:22px;"></i>' : `<img src="${avatar}" onerror="this.src='${defaultAvatar}'">`}
+        ${isOnline ? '<div class="online-dot"></div>' : ''}
+      </div>
+      <div class="chat-info">
+        <div class="chat-top">
+          <div class="chat-name">${name}</div>
+          <div class="chat-time">${time}</div>
+        </div>
+        <div class="chat-bottom">
+          <div class="chat-preview">${previewHtml}</div>
+          ${unread > 0 ? `<div class="unread-badge">${unread}</div>` : ''}
+        </div>
+      </div>
+    `;
+
+    div.onclick = () => {
+      if(item.type === 'saved') openSavedMessages();
+      else if(item.type === 'private') openChat(item.user);
+      else if(item.type === 'group') openGroupChat(item.group);
+      else openChannelChat(item.channel);
+    };
+    list.appendChild(div);
+  });
+}
+
+let lastMessagesCache = {};
+let lastMessagesTimeCache = {};
+let unreadCountsCache = {};
+let typingUsersCache = {};
+let globalUnreadListenerAttached = false;
+
+function formatLastSeen(ts){
+  const diff = Date.now() - ts;
+  const min = Math.floor(diff / 60000);
+  if(min < 1) return 'только что';
+  if(min < 60) return `${min} мин назад`;
+  const hours = Math.floor(min / 60);
+  if(hours < 24) return `${hours} ч назад`;
+  const days = Math.floor(hours / 24);
+  if(days < 7) return `${days} д назад`;
+  const d = new Date(ts);
+  return `${d.getDate().toString().padStart(2,'0')}.${(d.getMonth()+1).toString().padStart(2,'0')}`;
+}
+
+// === ИЗБРАННОЕ ===
+function openSavedMessages(){
+  currentChatUser = { uid: currentUser.uid, nickname: 'Избранное', username: 'saved', avatar: defaultAvatar };
+  currentChatType = 'saved';
+  const chatId = 'saved_' + currentUser.uid;
+  document.getElementById('chatName').innerText = 'Избранное';
+  document.getElementById('chatStatus').innerText = 'Заметки для себя';
+  document.getElementById('chatHeaderAvatar').innerHTML = `<i class="fas fa-bookmark"></i>`;
+  if(window.innerWidth < 768){
+    document.getElementById('chatArea').classList.add('active');
+    document.getElementById('sidebar').classList.add('hidden');
+  }
+  loadMessages(chatId, 'saved');
+}
+
+// === ОТКРЫТИЕ ЧАТА ===
+function openChat(user){
+  currentChatUser = user;
+  currentChatType = 'user';
+  const chatId = [currentUser.uid, user.uid].sort().join('_');
+  document.getElementById('chatName').innerHTML = (user.isMajor ? '<span class="major-badge" style="margin-right:6px;"><i class="fas fa-crown"></i></span>' : '') + (user.nickname || user.username);
+  document.getElementById('chatStatus').innerText = user.isOnline ? 'в сети' : (user.lastSeen ? 'был(а) ' + formatLastSeen(user.lastSeen) : 'был(а) недавно');
+  document.getElementById('chatHeaderAvatar').innerHTML = `<img src="${user.avatar || defaultAvatar}">`;
+  if(window.innerWidth < 768){
+    document.getElementById('chatArea').classList.add('active');
+    document.getElementById('sidebar').classList.add('hidden');
+  }
+  loadMessages(chatId, 'user');
+  markAsRead(chatId);
+  startTypingListener(chatId);
+}
+function openGroupChat(group){
+  currentChatUser = group; currentChatType = 'group';
+  const chatId = 'group_' + group.id;
+  document.getElementById('chatName').innerHTML = group.name + ' <i class="fas fa-users" style="color:var(--accent);font-size:14px;margin-left:5px;"></i>';
+  document.getElementById('chatStatus').innerText = `${group.members ? group.members.length : 0} участников`;
+  document.getElementById('chatHeaderAvatar').innerHTML = `<img src="${group.avatar || defaultAvatar}">`;
+  if(window.innerWidth < 768){
+    document.getElementById('chatArea').classList.add('active');
+    document.getElementById('sidebar').classList.add('hidden');
+  }
+  loadMessages(chatId, 'group');
+  markAsRead(chatId);
+}
+function openChannelChat(channel){
+  currentChatUser = channel; currentChatType = 'channel';
+  const chatId = 'channel_' + channel.id;
+  document.getElementById('chatName').innerHTML = channel.name + ' <i class="fas fa-bullhorn" style="color:var(--accent);font-size:14px;margin-left:5px;"></i>';
+  document.getElementById('chatStatus').innerText = '@' + (channel.username || '');
+  document.getElementById('chatHeaderAvatar').innerHTML = `<img src="${channel.avatar || defaultAvatar}">`;
+  if(window.innerWidth < 768){
+    document.getElementById('chatArea').classList.add('active');
+    document.getElementById('sidebar').classList.add('hidden');
+  }
+  loadMessages(chatId, 'channel');
+  markAsRead(chatId);
+}
+function closeChat(){
+  document.getElementById('chatArea').classList.remove('active');
+  document.getElementById('sidebar').classList.remove('hidden');
+  if(messageListener) messageListener.off();
+  typingListeners.forEach(l => l.off());
+  typingListeners = [];
+  currentChatUser = null;
+}
+
+function loadMessages(chatId, type){
+  const box = document.getElementById('messages'); box.innerHTML = '';
+  if(messageListener) messageListener.off();
+  const ref = db.ref('messages/' + chatId).limitToLast(100);
+  messageListener = ref;
+  ref.on('child_added', snapshot => {
+    const msg = snapshot.val();
+    const isMe = msg.sender === currentUser.uid;
+    const d = document.createElement('div');
+    d.className = `message ${isMe ? 'out' : 'in'}`;
+    
+    const statusIcon = isMe
+      ? `<i class="fas fa-check-double msg-status-icon ${msg.read ? 'read' : 'sent'}" data-msg-id="${snapshot.key}"></i>`
+      : '';
+    
+    d.innerHTML = `${msg.text || ''} <span class="msg-time">${msg.time} ${statusIcon}</span>`;
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+    
+    lastMessagesCache[chatId] = msg.text || '';
+    lastMessagesTimeCache[chatId] = msg.time || '';
+    if(!isMe && document.getElementById('chatArea').classList.contains('active')){
+      markAsRead(chatId);
+    }
+    
+    // Если это новое сообщение от другого — показываем уведомление
+    if(!isMe && (!currentChatUser || currentChatType !== 'user' || currentChatUser.uid !== msg.sender)){
+      // Не показываем, если это тот же чат, который открыт
+      const isThisOpen = document.getElementById('chatArea').classList.contains('active') && currentChatUser && currentChatUser.uid === msg.sender;
+      if(!isThisOpen){
+        const sender = usersList[msg.sender] || { nickname: 'Пользователь', avatar: defaultAvatar };
+        showInAppNotif(sender, msg.text, msg.sender);
+      }
+    }
+  });
+
+  ref.on('child_changed', snapshot => {
+    const msg = snapshot.val();
+    const icon = document.querySelector(`[data-msg-id="${snapshot.key}"]`);
+    if(icon){
+      if(msg.read){ icon.classList.remove('sent'); icon.classList.add('read'); }
+      else { icon.classList.remove('read'); icon.classList.add('sent'); }
+    }
+  });
+}
+
+function markAsRead(chatId){
+  unreadCountsCache[chatId] = 0;
+  renderChatList();
+  db.ref('messages/' + chatId).once('value').then(snap => {
+    const msgs = snap.val() || {};
+    Object.keys(msgs).forEach(key => {
+      if(msgs[key].sender !== currentUser.uid && !msgs[key].read){
+        db.ref('messages/' + chatId + '/' + key + '/read').set(true);
+      }
+    });
+  });
+}
+
+function startTypingListener(chatId){
+  const otherRef = db.ref('typing/' + chatId);
+  const listener = otherRef.on('value', snap => {
+    const typing = snap.val() || {};
+    const otherTyping = Object.keys(typing).filter(k => k !== currentUser.uid && typing[k] === true);
+    typingUsersCache[chatId] = otherTyping.length > 0;
+    renderChatList();
+  });
+  typingListeners.push({ off: () => otherRef.off('value', listener) });
+}
+
+function onTyping(){
+  if(!currentChatUser) return;
+  const chatId = currentChatType === 'user'
+    ? [currentUser.uid, currentChatUser.uid].sort().join('_')
+    : currentChatType + '_' + (currentChatUser.id || currentChatUser.uid);
+  db.ref('typing/' + chatId + '/' + currentUser.uid).set(true);
+  if(typingTimeout) clearTimeout(typingTimeout);
+  typingTimeout = setTimeout(() => {
+    db.ref('typing/' + chatId + '/' + currentUser.uid).set(false);
+  }, 2000);
+}
+
+function sendMsg(){
+  const inp = document.getElementById('msgInput');
+  if(!inp.value.trim() || !currentChatUser) return;
+  const now = new Date();
+  const time = `${now.getHours()}:${now.getMinutes().toString().padStart(2,'0')}`;
+  let chatId;
+  if(currentChatType === 'saved') chatId = 'saved_' + currentUser.uid;
+  else if(currentChatType === 'user') chatId = [currentUser.uid, currentChatUser.uid].sort().join('_');
+  else chatId = currentChatType + '_' + (currentChatUser.id || currentChatUser.uid);
+  
+  db.ref('messages/' + chatId).push({
+    sender: currentUser.uid,
+    text: inp.value.trim(),
+    time, read: false,
+    timestamp: firebase.database.ServerValue.TIMESTAMP
+  });
+  db.ref('typing/' + chatId + '/' + currentUser.uid).set(false);
+  inp.value = '';
+}
+function handleEnter(e){ if(e.key === 'Enter') sendMsg(); }
+
+// === ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ О НОВОМ СООБЩЕНИИ ===
+function showInAppNotif(sender, text, senderUid){
+  // Убираем старое, если есть
+  const old = document.querySelector('.inapp-notif');
+  if(old) old.remove();
+  
+  const notif = document.createElement('div');
+  notif.className = 'inapp-notif';
+  notif.innerHTML = `
+    <img src="${sender.avatar || defaultAvatar}">
+    <div class="notif-body">
+      <div class="notif-from">${sender.nickname || sender.username || 'Новое сообщение'}</div>
+      <div class="notif-text">${text || ''}</div>
+    </div>
+  `;
+  notif.onclick = () => {
+    notif.remove();
+    if(usersList[senderUid]) openChat(usersList[senderUid]);
+  };
+  document.body.appendChild(notif);
+  
+  // Авто-скрытие через 5 сек
+  setTimeout(() => { if(notif.parentNode) notif.remove(); }, 5000);
+  
+  // Системное уведомление (если разрешено)
+  try {
+    if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+      new Notification(sender.nickname || sender.username || 'SockerGram', {
+        body: text || 'Новое сообщение',
+        icon: sender.avatar || defaultAvatar
+      });
+    }
+  } catch(e){}
+}
+
+// === ГЛОБАЛЬНЫЙ СЛУШАТЕЛЬ НОВЫХ СООБЩЕНИЙ ДЛЯ УВЕДОМЛЕНИЙ ===
+function attachGlobalMessageListener(){
+  if(globalUnreadListenerAttached) return;
+  globalUnreadListenerAttached = true;
+  db.ref('messages').on('child_added', chatSnap => {
+    const chatId = chatSnap.key;
+    // Определяем, мой ли это чат
+    let isMine = false, type = 'user', otherUid = null;
+    if(chatId === 'saved_' + currentUser.uid) isMine = true;
+    else if(chatId.startsWith('group_')) {
+      const gid = chatId.replace('group_','');
+      if(groupsList[gid] && groupsList[gid].members && groupsList[gid].members.includes(currentUser.uid)) isMine = true;
+      type = 'group';
+    } else if(chatId.startsWith('channel_')) isMine = true;
+    else {
+      const parts = chatId.split('_');
+      if(parts.includes(currentUser.uid)) { isMine = true; otherUid = parts.find(p => p !== currentUser.uid); }
+    }
+    if(!isMine) return;
+    
+    // Слушаем новые сообщения в этом чате
+    chatSnap.ref.on('child_added', msgSnap => {
+      const msg = msgSnap.val();
+      if(!msg || msg.sender === currentUser.uid) return;
+      
+      // Обновляем кэш
+      lastMessagesCache[chatId] = msg.text || '';
+      lastMessagesTimeCache[chatId] = msg.time || '';
+      
+      // Если чат сейчас открыт — не увеличиваем счётчик
+      const isOpen = document.getElementById('chatArea').classList.contains('active') && currentChatUser && 
+        ((type === 'user' && currentChatUser.uid === msg.sender) ||
+         (type === 'group' && currentChatUser.id === chatId.replace('group_','')) ||
+         (type === 'channel' && currentChatUser.id === chatId.replace('channel_','')));
+      
+      if(!isOpen){
+        unreadCountsCache[chatId] = (unreadCountsCache[chatId] || 0) + 1;
+        renderChatList();
+        
+        // Уведомление
+        const sender = usersList[msg.sender] || { nickname: 'Пользователь', avatar: defaultAvatar };
+        showInAppNotif(sender, msg.text, msg.sender);
+      } else {
+        markAsRead(chatId);
+      }
+    });
+  });
+}
+
+// Вызываем после инициализации (в initApp после загрузки данных)
+setTimeout(() => {
+  if(currentUser) attachGlobalMessageListener();
+}, 2000);
+
+// === ПРОФИЛЬ ===
+function showProfile(mode){
+  const user = mode === 'me' ? myProfile : currentChatUser;
+  if(!user) return;
+  let nameHtml = '';
+  if(user.isMajor) nameHtml = '<span class="major-badge" style="margin-right:8px;"><i class="fas fa-crown"></i></span>';
+  nameHtml += (user.nickname || user.username);
+  document.getElementById('profName').innerHTML = nameHtml;
+  document.getElementById('profAvatar').innerHTML = `<img src="${user.avatar || defaultAvatar}">`;
+  document.getElementById('profStatus').innerText = user.isOnline ? 'в сети' : (user.lastSeen ? 'был(а) ' + formatLastSeen(user.lastSeen) : 'был(а) недавно');
+  document.getElementById('profUsername').innerText = '@' + (user.username || 'user');
+  let extras = '';
+  if(user.extraUsernames && user.extraUsernames.length > 0) extras = 'а также ' + user.extraUsernames.map(u => '@' + u).join(', ');
+  document.getElementById('profExtraUsernames').innerText = extras;
+  // Номер БЕЗ # (как вводится в админке)
+  document.getElementById('profNumber').innerText = user.customNumber ? user.customNumber : 'Нет номера';
+  document.getElementById('profBio').innerText = user.bio || 'Нет информации';
+  document.getElementById('profStars').innerText = (user.stars || 0) + ' Stars';
+  document.getElementById('verifiedFooter').style.display = user.isMajor ? 'flex' : 'none';
+  const actions = document.getElementById('profActions');
+  if(mode === 'me'){
+    actions.innerHTML = `<button class="action-btn" onclick="openEditProfileModal()"><i class="fas fa-edit"></i> Изменить</button>`;
+    document.getElementById('btnContact').style.display = 'none';
+    document.getElementById('btnBlock').style.display = 'none';
+  } else {
+    actions.innerHTML = `
+      <button class="action-btn" onclick="startCall(false)"><i class="fas fa-phone"></i> Звонок</button>
+      <button class="action-btn" onclick="startCall(true)"><i class="fas fa-video"></i> Видео</button>
+      <button class="action-btn" onclick="openGiftMenu()"><i class="fas fa-gift"></i> Подарок</button>`;
+    document.getElementById('btnContact').style.display = 'block';
+    document.getElementById('btnBlock').style.display = 'block';
+  }
+  renderProfileGifts(user.uid);
+  document.getElementById('profilePage').classList.add('show');
+}
+function closeProfilePage(){ document.getElementById('profilePage').classList.remove('show'); }
+
+async function renderProfileGifts(uid){
+  const grid = document.getElementById('giftGrid'); grid.innerHTML = '';
+  const invSnap = await db.ref('users/' + uid + '/inventory').once('value');
+  const inventory = invSnap.val() || {};
+  const invItems = Object.values(inventory);
+  if(invItems.length === 0){ grid.innerHTML = '<div class="empty-state">Нет подарков</div>'; return; }
+  invItems.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'gift-card';
+    div.innerHTML = `<img src="${item.url}" onerror="this.src='${defaultAvatar}'">`;
+    grid.appendChild(div);
+  });
+}
+
+// === АВАТАРКА ФАЙЛОМ ===
+function compressAndResizeImage(file, size = 256){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const minSide = Math.min(img.width, img.height);
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+async function handleProfileAvatar(input){
+  const file = input.files[0]; if(!file) return;
+  try {
+    pendingProfileAvatar = await compressAndResizeImage(file, 256);
+    document.getElementById('profileAvatarPreview').innerHTML = `<img src="${pendingProfileAvatar}">`;
+    showToast('Фото готово');
+  } catch(e){ showToast('Ошибка фото'); }
+}
+function removeProfileAvatar(){
+  pendingProfileAvatar = '';
+  document.getElementById('profileAvatarPreview').innerHTML = `<i class="fas fa-user" style="font-size:36px;"></i>`;
+}
+async function handleGroupAvatar(input){
+  const file = input.files[0]; if(!file) return;
+  try {
+    pendingGroupAvatar = await compressAndResizeImage(file, 256);
+    document.getElementById('groupAvatarPreview').innerHTML = `<img src="${pendingGroupAvatar}">`;
+  } catch(e){ showToast('Ошибка'); }
+}
+function removeGroupAvatar(){
+  pendingGroupAvatar = '';
+  document.getElementById('groupAvatarPreview').innerHTML = `<i class="fas fa-users" style="font-size:36px;"></i>`;
+}
+async function handleGroupInfoAvatar(input){
+  const file = input.files[0]; if(!file) return;
+  try {
+    pendingGroupInfoAvatar = await compressAndResizeImage(file, 256);
+    document.getElementById('groupInfoAvatar').innerHTML = `<img src="${pendingGroupInfoAvatar}">`;
+  } catch(e){ showToast('Ошибка'); }
+}
+function removeGroupInfoAvatar(){
+  pendingGroupInfoAvatar = '';
+  document.getElementById('groupInfoAvatar').innerHTML = `<i class="fas fa-users" style="font-size:36px;"></i>`;
+}
+
+// === РЕДАКТИРОВАНИЕ ПРОФИЛЯ ===
+function openEditProfileModal(){
+  if(!myProfile) return;
+  pendingProfileAvatar = myProfile.avatar || '';
+  document.getElementById('profileAvatarPreview').innerHTML = myProfile.avatar
+    ? `<img src="${myProfile.avatar}">`
+    : `<i class="fas fa-user" style="font-size:36px;"></i>`;
+  document.getElementById('setNickname').value = myProfile.nickname || '';
+  document.getElementById('setUsername').value = myProfile.username || '';
+  document.getElementById('setBio').value = myProfile.bio || '';
+  document.getElementById('editProfileModal').classList.add('show');
+}
+
+async function saveProfile(){
+  const newNickname = document.getElementById('setNickname').value.trim();
+  const newUsernameRaw = document.getElementById('setUsername').value;
+  const newBio = document.getElementById('setBio').value.trim();
+  const oldUsername = (myProfile.username || '').toLowerCase();
+
+  if(!newNickname) return showToast('Ник обязателен');
+
+  const vErr = validateUsername(newUsernameRaw);
+  if(vErr) return showToast(vErr);
+
+  const newUsername = newUsernameRaw.trim().toLowerCase();
+
+  if(newUsername !== oldUsername){
+    const taken = await isUsernameTaken(newUsername, currentUser.uid);
+    if(taken) return showToast('Этот юзернейм уже занят');
+    const reserved = ['admin','zxc','sockergram','support','system'];
+    if(reserved.includes(newUsername) && myProfile.username !== 'owner'){
+      return showToast('Юзернейм зарезервирован');
+    }
+    try {
+      await currentUser.updateEmail(`${newUsername}@sockergram.app`);
+    } catch(e){ console.warn(e); }
+  }
+
+  await db.ref('users/' + currentUser.uid).update({
+    nickname: newNickname,
+    username: newUsername,
+    avatar: pendingProfileAvatar || defaultAvatar,
+    bio: newBio
+  });
+
+  closeModal('editProfileModal');
+  showToast('Профиль обновлен');
+  updateSettingsUI();
+}
+
+// === СОЗДАНИЕ ГРУППЫ ===
+function openCreateModal(){
+  pendingGroupAvatar = '';
+  document.getElementById('groupAvatarPreview').innerHTML = `<i class="fas fa-users" style="font-size:36px;"></i>`;
+  document.getElementById('createName').value = '';
+  document.getElementById('createDesc').value = '';
+  document.getElementById('createChatModal').classList.add('show');
+  renderMembersForCreate();
+}
+function renderMembersForCreate(){
+  const list = document.getElementById('membersList'); list.innerHTML = '';
+  const searchVal = (document.getElementById('memberSearch').value || '').toLowerCase();
+  Object.values(usersList).forEach(u => {
+    if(u.uid === currentUser.uid) return;
+    if(searchVal && !u.username.toLowerCase().includes(searchVal) && !(u.nickname || '').toLowerCase().includes(searchVal)) return;
+    const div = document.createElement('div');
+    div.className = 'member-item';
+    div.innerHTML = `
+      <img src="${u.avatar || defaultAvatar}">
+      <div class="member-info">
+        <div class="member-name">${u.nickname || u.username}</div>
+        <div class="member-username">@${u.username}</div>
+      </div>
+      <div class="member-actions">
+        <input type="checkbox" class="member-check" data-uid="${u.uid}" style="width:20px;height:20px;">
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+function filterMembers(){ renderMembersForCreate(); }
+
+async function createChat(){
+  const name = document.getElementById('createName').value.trim();
+  const desc = document.getElementById('createDesc').value.trim();
+  if(!name) return showToast('Введите название');
+  const selectedMembers = [];
+  document.querySelectorAll('.member-check:checked').forEach(cb => selectedMembers.push(cb.dataset.uid));
+  selectedMembers.push(currentUser.uid);
+  const newGroupRef = db.ref('groups').push();
+  await newGroupRef.set({
+    id: newGroupRef.key, name, description: desc,
+    avatar: pendingGroupAvatar || defaultAvatar,
+    owner: currentUser.uid, admins: [currentUser.uid],
+    members: selectedMembers, createdAt: Date.now(), lastActivity: Date.now(),
+    inviteCode: Math.random().toString(36).substring(2, 10)
+  });
+  closeModal('createChatModal');
+  showToast('Группа создана!');
+}
+
+// === УПРАВЛЕНИЕ ГРУППОЙ ===
+function openGroupInfo(){
+  if(currentChatType !== 'group' || !currentChatUser) return;
+  const g = currentChatUser;
+  currentEditingGroupId = g.id;
+  currentGroupMembers = g.members || [];
+  pendingGroupInfoAvatar = g.avatar || '';
+  document.getElementById('groupInfoTitle').innerText = g.name;
+  document.getElementById('groupInfoAvatar').innerHTML = g.avatar ? `<img src="${g.avatar}">` : `<i class="fas fa-users" style="font-size:36px;"></i>`;
+  document.getElementById('groupInfoName').value = g.name || '';
+  document.getElementById('groupInfoDesc').value = g.description || '';
+  document.getElementById('groupInviteLink').value = `https://sockergram.github.io/#join_${g.inviteCode || g.id}`;
+  renderGroupMembers();
+  document.getElementById('groupInfoModal').classList.add('show');
+}
+function renderGroupMembers(){
+  const list = document.getElementById('groupMembersList'); list.innerHTML = '';
+  const g = groupsList[currentEditingGroupId]; if(!g) return;
+  const admins = g.admins || [g.owner];
+  (g.members || []).forEach(uid => {
+    const u = usersList[uid] || { nickname: 'Неизвестный', username: 'unknown', avatar: defaultAvatar };
+    const isAdmin = admins.includes(uid);
+    const isOwner = g.owner === uid;
+    const isMe = uid === currentUser.uid;
+    const div = document.createElement('div');
+    div.className = 'member-item';
+    div.innerHTML = `
+      <img src="${u.avatar || defaultAvatar}">
+      <div class="member-info">
+        <div class="member-name">${u.nickname || u.username} ${isOwner ? '👑' : (isAdmin ? '⭐' : '')}</div>
+        <div class="member-username">@${u.username}</div>
+      </div>
+      <div class="member-actions">
+        ${!isMe && isAdmin ? `<button onclick="removeAdmin('${uid}')" style="background:#ff9800;color:#000;">Снять</button>` : ''}
+        ${!isMe && !isAdmin && g.owner === currentUser.uid ? `<button onclick="makeAdmin('${uid}')" style="background:var(--accent);color:#fff;">Админ</button>` : ''}
+        ${!isMe ? `<button onclick="kickMember('${uid}')" style="background:var(--danger);color:#fff;">Удалить</button>` : ''}
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+async function makeAdmin(uid){
+  const g = groupsList[currentEditingGroupId];
+  if(!g || g.owner !== currentUser.uid) return showToast('Только создатель');
+  let admins = g.admins || [g.owner];
+  if(!admins.includes(uid)) admins.push(uid);
+  await db.ref('groups/' + currentEditingGroupId + '/admins').set(admins);
+  showToast('Админ назначен');
+}
+async function removeAdmin(uid){
+  const g = groupsList[currentEditingGroupId];
+  if(!g || g.owner !== currentUser.uid) return showToast('Только создатель');
+  let admins = (g.admins || []).filter(id => id !== uid);
+  await db.ref('groups/' + currentEditingGroupId + '/admins').set(admins);
+  showToast('Админ снят');
+}
+async function kickMember(uid){
+  const g = groupsList[currentEditingGroupId];
+  if(!g || g.owner !== currentUser.uid) return showToast('Только создатель');
+  let members = (g.members || []).filter(id => id !== uid);
+  let admins = (g.admins || []).filter(id => id !== uid);
+  await db.ref('groups/' + currentEditingGroupId).update({ members, admins });
+  showToast('Участник удален');
+}
+async function saveGroupInfo(){
+  const name = document.getElementById('groupInfoName').value.trim();
+  const desc = document.getElementById('groupInfoDesc').value.trim();
+  if(!name) return showToast('Введите название');
+  await db.ref('groups/' + currentEditingGroupId).update({
+    name, description: desc, avatar: pendingGroupInfoAvatar || defaultAvatar
+  });
+  showToast('Группа обновлена');
+  closeModal('groupInfoModal');
+}
+function copyInviteLink(){
+  const inp = document.getElementById('groupInviteLink');
+  inp.select(); document.execCommand('copy');
+  showToast('Ссылка скопирована');
+}
+async function leaveGroup(){
+  if(!currentEditingGroupId) return;
+  if(!confirm('Выйти из группы?')) return;
+  const g = groupsList[currentEditingGroupId];
+  if(g.owner === currentUser.uid){ showToast('Создатель не может выйти'); return; }
+  let members = (g.members || []).filter(id => id !== currentUser.uid);
+  let admins = (g.admins || []).filter(id => id !== currentUser.uid);
+  await db.ref('groups/' + currentEditingGroupId).update({ members, admins });
+  closeModal('groupInfoModal');
+  showToast('Вы вышли из группы');
+}
+
+// === ПОИСК ===
+function openSearch(){ document.getElementById('searchModal').classList.add('show'); document.getElementById('searchInput').focus(); }
+async function doSearch(){
+  const q = document.getElementById('searchInput').value.toLowerCase().replace('@','');
+  const res = document.getElementById('searchResults'); res.innerHTML = '';
+  if(!q) return;
+  Object.values(usersList).forEach(u => {
+    if(u.uid === currentUser.uid) return;
+    const matchUsername = u.username.toLowerCase().includes(q);
+    const matchNickname = (u.nickname || '').toLowerCase().includes(q);
+    if(matchUsername || matchNickname){
+      const div = document.createElement('div');
+      div.style = 'padding:10px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;align-items:center;gap:10px;';
+      div.innerHTML = `<div class="avatar" style="width:30px;height:30px;"><img src="${u.avatar||defaultAvatar}"></div> <b>${u.nickname}</b> <span style="color:gray;">@${u.username}</span>`;
+      div.onclick = () => { closeModal('searchModal'); openChat(u); };
+      res.appendChild(div);
+    }
+  });
+}
+
+// === ПОДАРКИ ===
+function openGiftMenu(){
+  if(!myProfile) return;
+  document.getElementById('giftModalBalance').innerText = myProfile.stars || 0;
+  document.getElementById('giftMenuModal').classList.add('show');
+  if(!giftsLoaded){
+    document.getElementById('regularGiftsGrid').innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Загрузка...</div>';
+    document.getElementById('nftGiftsGrid').innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Загрузка...</div>';
+  } else {
+    renderGiftModalGrids();
+  }
+  if(giftLimitTimer) clearInterval(giftLimitTimer);
+  giftLimitTimer = setInterval(updateGiftTimerTexts, 1000);
+}
+function closeGiftMenu(){
+  document.getElementById('giftMenuModal').classList.remove('show');
+  if(giftLimitTimer) clearInterval(giftLimitTimer);
+  giftLimitTimer = null;
+}
+function getPeriodMs(period){
+  switch(period){
+    case 'day': return 24*60*60*1000;
+    case 'week': return 7*24*60*60*1000;
+    case 'month': return 30*24*60*60*1000;
+    default: return Infinity;
+  }
+}
+function checkUserLimit(gift){
+  if(!gift.isNft) return { allowed: true };
+  const userLimit = parseInt(gift.userLimit) || 0;
+  if(userLimit <= 0) return { allowed: true };
+  const rec = myNftPurchases[gift.id] || { count: 0, lastResetAt: 0 };
+  const periodMs = getPeriodMs(gift.limitPeriod || 'forever');
+  const now = Date.now();
+  if(now - rec.lastResetAt > periodMs){ rec.count = 0; rec.lastResetAt = now; }
+  if(rec.count >= userLimit){
+    const timeLeft = periodMs === Infinity ? null : (rec.lastResetAt + periodMs) - now;
+    return { allowed: false, count: rec.count, limit: userLimit, timeLeft };
+  }
+  return { allowed: true, count: rec.count, limit: userLimit };
+}
+function getSupplyRemaining(gift){
+  if(!gift.isNft) return null;
+  const supply = parseInt(gift.supply) || 0;
+  if(supply <= 0) return null;
+  return Math.max(0, supply - (parseInt(gift.sold) || 0));
+}
+function formatTimeLeft(ms){
+  if(ms === null) return 'никогда';
+  if(ms < 0) return 'скоро';
+  const sec = Math.floor(ms / 1000);
+  if(sec < 60) return `${sec} сек`;
+  const min = Math.floor(sec / 60);
+  if(min < 60) return `${min} мин`;
+  const hours = Math.floor(min / 60);
+  if(hours < 24) return `${hours} ч ${min % 60} м`;
+  const days = Math.floor(hours / 24);
+  return `${days} д ${hours % 24} ч`;
+}
+function updateGiftTimerTexts(){
+  document.querySelectorAll('[data-timer-gift]').forEach(el => {
+    const id = el.dataset.timerGift;
+    const gift = currentGiftsCatalog[id]; if(!gift) return;
+    const check = checkUserLimit(gift);
+    if(!check.allowed && check.timeLeft !== null){
+      el.textContent = 'До сброса: ' + formatTimeLeft(check.timeLeft);
+    }
+  });
+}
+function renderGiftModalGrids(){
+  if(!giftsLoaded) return;
+  const regularGrid = document.getElementById('regularGiftsGrid');
+  const nftGrid = document.getElementById('nftGiftsGrid');
+  regularGrid.innerHTML = ''; nftGrid.innerHTML = '';
+  const items = Object.keys(currentGiftsCatalog).map(k => ({ id: k, ...currentGiftsCatalog[k] }));
+  if(items.length === 0){
+    regularGrid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Пока нет подарков</div>';
+    return;
+  }
+  let regCount = 0, nftCount = 0;
+  items.forEach(gift => {
+    const card = document.createElement('div');
+    card.className = 'gift-big-card';
+    let badgeHtml = '', infoHtml = '', disabled = false;
+    if(gift.isNft){
+      const supplyRem = getSupplyRemaining(gift);
+      const userCheck = checkUserLimit(gift);
+      if(supplyRem !== null && supplyRem <= 0){
+        badgeHtml = '<div class="gift-limit-badge soldout">SOLD OUT</div>';
+        disabled = true;
+      } else if(!userCheck.allowed){
+        badgeHtml = '<div class="gift-limit-badge userlimit">ЛИМИТ</div>';
+        disabled = true;
+        infoHtml += userCheck.timeLeft !== null
+          ? `<div class="gift-limit-info" data-timer-gift="${gift.id}">До сброса: ${formatTimeLeft(userCheck.timeLeft)}</div>`
+          : `<div class="gift-limit-info">Лимит исчерпан</div>`;
+      }
+      if(supplyRem !== null) infoHtml += `<div class="gift-limit-info">Осталось: ${supplyRem} / ${parseInt(gift.supply) || 0}</div>`;
+      if(gift.userLimit > 0){
+        const rec = myNftPurchases[gift.id] || { count: 0 };
+        infoHtml += `<div class="gift-limit-info">Куплено: ${rec.count || 0} / ${gift.userLimit}</div>`;
+      }
+    }
+    if(disabled) card.classList.add('disabled');
+    card.innerHTML = `
+      ${badgeHtml}
+      <img src="${gift.url}" onerror="this.src='${defaultAvatar}'">
+      <div class="gift-name">${gift.name}</div>
+      <div class="gift-price"><i class="fas fa-star"></i> ${gift.price.toLocaleString()}</div>
+      ${infoHtml}
+    `;
+    card.onclick = () => { if(!disabled) sendGift(gift); };
+    if(gift.isNft){ nftGrid.appendChild(card); nftCount++; }
+    else { regularGrid.appendChild(card); regCount++; }
+  });
+  if(regCount === 0) regularGrid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Пока нет подарков</div>';
+  if(nftCount === 0) nftGrid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Пока нет подарков</div>';
+}
+async function sendGift(gift){
+  if(!myProfile) return;
+  if(myProfile.stars < gift.price){ showToast('Недостаточно звезд!'); return; }
+  if(gift.isNft){
+    const supplyRem = getSupplyRemaining(gift);
+    if(supplyRem !== null && supplyRem <= 0){ showToast('Саплай исчерпан'); return; }
+    const userCheck = checkUserLimit(gift);
+    if(!userCheck.allowed){
+      showToast(userCheck.timeLeft !== null ? `Лимит. Сброс через ${formatTimeLeft(userCheck.timeLeft)}` : 'Лимит исчерпан');
+      return;
+    }
+  }
+  const target = prompt('Кому? (@юзернейм или "себе")', 'себе');
+  if(!target) return;
+  let targetUid = target.toLowerCase() === 'себе' || target.toLowerCase() === 'self'
+    ? currentUser.uid
+    : Object.values(usersList).find(u => u.username.toLowerCase() === target.toLowerCase().replace('@',''))?.uid;
+  if(!targetUid){ showToast('Не найден'); return; }
+  if(gift.isNft){
+    try {
+      const res = await db.ref('catalog_gifts/' + gift.id).transaction(cur => {
+        if(cur === null) return null;
+        const sold = parseInt(cur.sold) || 0;
+        const supply = parseInt(cur.supply) || 0;
+        if(supply > 0 && sold >= supply) return;
+        cur.sold = sold + 1;
+        return cur;
+      });
+      if(!res.committed){ showToast('Саплай исчерпан'); return; }
+    } catch(e){ showToast('Ошибка'); return; }
+    const recRef = db.ref('users/' + currentUser.uid + '/nftPurchases/' + gift.id);
+    const recSnap = await recRef.once('value');
+    const rec = recSnap.val() || { count: 0, lastResetAt: 0 };
+    const periodMs = getPeriodMs(gift.limitPeriod || 'forever');
+    const now = Date.now();
+    if(now - rec.lastResetAt > periodMs){ rec.count = 0; rec.lastResetAt = now; }
+    rec.count++;
+    await recRef.set(rec);
+  }
+  await db.ref('users/' + currentUser.uid).update({ stars: myProfile.stars - gift.price });
+  await db.ref('users/' + targetUid + '/inventory').push().set({
+    giftId: gift.id, name: gift.name, url: gift.url, isNft: !!gift.isNft,
+    from: myProfile.username, time: Date.now()
+  });
+  closeGiftMenu();
+  showToast('Подарок отправлен!');
+}
+
+// === АДМИНКА ===
+function openAdminPanel(){
+  if(!myProfile || myProfile.username !== 'owner') return;
+  document.getElementById('adminModal').classList.add('show');
+  renderAdminGiftList();
+  renderAdminUsersList();
+}
+function switchAdminTab(tab){
+  document.getElementById('adminTabGifts').style.display = tab === 'gifts' ? 'block' : 'none';
+  document.getElementById('adminTabUsers').style.display = tab === 'users' ? 'block' : 'none';
+  document.getElementById('tabBtnGifts').style.color = tab === 'gifts' ? 'var(--accent)' : 'var(--text-muted)';
+  document.getElementById('tabBtnGifts').style.borderBottom = tab === 'gifts' ? '2px solid var(--accent)' : 'none';
+  document.getElementById('tabBtnUsers').style.color = tab === 'users' ? 'var(--accent)' : 'var(--text-muted)';
+  document.getElementById('tabBtnUsers').style.borderBottom = tab === 'users' ? '2px solid var(--accent)' : 'none';
+  if(tab === 'users') renderAdminUsersList();
+}
+function toggleNftFields(){
+  document.getElementById('nftLimitFields').style.display = document.getElementById('newGiftIsNft').checked ? 'block' : 'none';
+}
+async function addNewGift(){
+  const editId = document.getElementById('editGiftId').value;
+  const name = document.getElementById('newGiftName').value.trim();
+  const url = document.getElementById('newGiftUrl').value.trim();
+  const price = parseInt(document.getElementById('newGiftPrice').value) || 0;
+  const isNft = document.getElementById('newGiftIsNft').checked;
+  const supply = parseInt(document.getElementById('newGiftSupply').value) || 0;
+  const userLimit = parseInt(document.getElementById('newGiftUserLimit').value) || 0;
+  const limitPeriod = document.getElementById('newGiftLimitPeriod').value;
+  if(!name || !url) return showToast('Заполните название и ссылку');
+  const data = { name, url, price, isNft, supply: isNft ? supply : 0, userLimit: isNft ? userLimit : 0, limitPeriod: isNft ? limitPeriod : 'forever' };
+  if(editId){ await db.ref('catalog_gifts/' + editId).update(data); showToast('Обновлено'); }
+  else { data.sold = 0; await db.ref('catalog_gifts').push(data); showToast('Добавлено'); }
+  clearGiftForm();
+}
+function editGift(id){
+  const g = currentGiftsCatalog[id]; if(!g) return;
+  document.getElementById('editGiftId').value = id;
+  document.getElementById('newGiftName').value = g.name || '';
+  document.getElementById('newGiftUrl').value = g.url || '';
+  document.getElementById('newGiftPrice').value = g.price || 0;
+  document.getElementById('newGiftIsNft').checked = !!g.isNft;
+  document.getElementById('newGiftSupply').value = g.supply || 0;
+  document.getElementById('newGiftUserLimit').value = g.userLimit || 0;
+  document.getElementById('newGiftLimitPeriod').value = g.limitPeriod || 'forever';
+  toggleNftFields();
+  document.getElementById('giftSaveBtn').innerText = 'Сохранить';
+  document.getElementById('giftCancelBtn').style.display = 'block';
+}
+function cancelEditGift(){ clearGiftForm(); }
+function clearGiftForm(){
+  document.getElementById('editGiftId').value = '';
+  document.getElementById('newGiftName').value = '';
+  document.getElementById('newGiftUrl').value = '';
+  document.getElementById('newGiftPrice').value = '0';
+  document.getElementById('newGiftIsNft').checked = false;
+  document.getElementById('newGiftSupply').value = '0';
+  document.getElementById('newGiftUserLimit').value = '0';
+  document.getElementById('newGiftLimitPeriod').value = 'forever';
+  toggleNftFields();
+  document.getElementById('giftSaveBtn').innerText = 'Добавить';
+  document.getElementById('giftCancelBtn').style.display = 'none';
+}
+function renderAdminGiftList(){
+  const list = document.getElementById('adminGiftList'); list.innerHTML = '';
+  const items = currentGiftsCatalog || {};
+  if(Object.keys(items).length === 0){ list.innerHTML = '<div style="color:var(--text-muted);font-size:14px;padding:10px;">Пусто</div>'; return; }
+  Object.keys(items).forEach(key => {
+    const g = items[key];
+    const div = document.createElement('div');
+    div.style = 'display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg-panel);margin-bottom:8px;border-radius:8px;';
+    let extra = g.isNft ? ` | NFT${g.supply ? ' ' + (g.sold||0) + '/' + g.supply : ''}` : '';
+    div.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;">
+        <img src="${g.url}" style="width:30px;height:30px;object-fit:contain;background:#fff;border-radius:4px;">
+        <div><div style="font-weight:bold;font-size:14px;">${g.name}</div><div style="font-size:11px;color:var(--gold);">${g.price} ⭐${extra}</div></div>
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button onclick="editGift('${key}')" style="background:var(--accent);border:none;color:#fff;padding:4px 8px;border-radius:4px;cursor:pointer;"><i class="fas fa-edit"></i></button>
+        <button onclick="deleteGift('${key}')" style="background:var(--danger);border:none;color:#fff;padding:4px 8px;border-radius:4px;cursor:pointer;"><i class="fas fa-trash"></i></button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+async function deleteGift(key){ if(!confirm('Удалить?')) return; await db.ref('catalog_gifts/' + key).remove(); showToast('Удалено'); }
+function renderAdminUsersList(){
+  const list = document.getElementById('adminUsersList'); if(!list) return; list.innerHTML = '';
+  Object.values(usersList).forEach(u => {
+    if(u.username === 'owner') return;
+    const div = document.createElement('div');
+    div.style = 'display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg-panel);margin-bottom:8px;border-radius:8px;';
+    div.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;">
+        <img src="${u.avatar||defaultAvatar}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;">
+        <div><div style="font-weight:bold;font-size:14px;">${u.nickname} ${u.isMajor?'👑':''}</div><div style="font-size:12px;color:var(--text-muted);">@${u.username}</div></div>
+      </div>
+      <button onclick="adminDeleteUser('${u.uid}', '${u.username}')" style="background:var(--danger);border:none;color:#fff;padding:4px 8px;border-radius:4px;cursor:pointer;"><i class="fas fa-trash"></i></button>
+    `;
+    list.appendChild(div);
+  });
+}
+async function adminDeleteUser(uid, username){
+  if(username === 'owner') return showToast('Нельзя удалить создателя');
+  if(!confirm(`Удалить @${username}?`)) return;
+  await db.ref('users/' + uid).remove();
+  showToast('Удален');
+}
+async function deleteAllButOwner(){
+  if(!confirm('Удалить всех кроме owner?')) return;
+  for(const u of Object.values(usersList)) if(u.username !== 'owner') await db.ref('users/' + u.uid).remove();
+  showToast('Готово');
+}
+async function adminGiveStars(){
+  const targetName = document.getElementById('adminTarget').value.trim().toLowerCase();
+  const targetUser = Object.values(usersList).find(u => u.username.toLowerCase() === targetName);
+  if(!targetUser) return showToast('Не найден');
+  await db.ref('users/' + targetUser.uid).update({ stars: (targetUser.stars || 0) + 100 });
+  showToast('+100 Stars');
+}
+async function adminGiveMajor(){
+  const targetName = document.getElementById('adminTarget').value.trim().toLowerCase();
+  const targetUser = Object.values(usersList).find(u => u.username.toLowerCase() === targetName);
+  if(!targetUser) return showToast('Не найден');
+  await db.ref('users/' + targetUser.uid).update({ isMajor: true });
+  showToast('Мажор выдан');
+}
+async function adminGiveUsername(){
+  const targetName = document.getElementById('adminTarget').value.trim().toLowerCase();
+  const extraUserRaw = document.getElementById('adminExtraUsername').value;
+  const vErr = validateUsername(extraUserRaw);
+  if(vErr) return showToast('Доп. юз: ' + vErr);
+  const extraUser = extraUserRaw.trim().toLowerCase();
+  const targetUser = Object.values(usersList).find(u => u.username.toLowerCase() === targetName);
+  if(!targetUser) return showToast('Не найден');
+  const taken = await isUsernameTaken(extraUser);
+  if(taken) return showToast('Этот юз уже занят');
+  let extras = targetUser.extraUsernames || [];
+  if(extras.includes(extraUser)) return showToast('Уже есть');
+  extras.push(extraUser);
+  await db.ref('users/' + targetUser.uid).update({ extraUsernames: extras });
+  showToast('Доп. юз выдан');
+  document.getElementById('adminExtraUsername').value = '';
+}
+async function adminGiveNumber(){
+  const targetName = document.getElementById('adminTarget').value.trim().toLowerCase();
+  let number = document.getElementById('adminCustomNumber').value.trim();
+  // Убираем # если ввели
+  number = number.replace(/^#/, '');
+  if(!targetName || !number) return showToast('Заполните поля');
+  const targetUser = Object.values(usersList).find(u => u.username.toLowerCase() === targetName);
+  if(!targetUser) return showToast('Не найден');
+  await db.ref('users/' + targetUser.uid).update({ customNumber: number });
+  showToast('Номер выдан');
+  document.getElementById('adminCustomNumber').value = '';
+}
+
+// === НАСТРОЙКИ / АККАУНТЫ ===
+function openSettings(){ if(!myProfile) return; updateSettingsUI(); document.getElementById('settingsPage').classList.add('show'); }
+function closeSettings(){ document.getElementById('settingsPage').classList.remove('show'); }
+function updateSettingsUI(){
+  if(!myProfile) return;
+  document.getElementById('settingsName').innerText = myProfile.nickname || myProfile.username;
+  document.getElementById('settingsUsername').innerText = '@' + myProfile.username;
+  document.getElementById('settingsAvatar').innerHTML = `<img src="${myProfile.avatar || defaultAvatar}">`;
+}
+function openAccountSwitcher(){ renderAccounts(); document.getElementById('accSwitcherModal').classList.add('show'); }
+function closeAccountSwitcher(){ document.getElementById('accSwitcherModal').classList.remove('show'); }
+function renderAccounts(){
+  const list = document.getElementById('accList'); list.innerHTML = '';
+  let saved = JSON.parse(localStorage.getItem('sg_accounts') || '[]');
+  if(myProfile && !saved.find(a => a.uid === currentUser.uid)){
+    saved.push({ uid: currentUser.uid, username: myProfile.username, nickname: myProfile.nickname, avatar: myProfile.avatar || defaultAvatar, email: currentUser.email });
+    localStorage.setItem('sg_accounts', JSON.stringify(saved));
+  }
+  saved.forEach(acc => {
+    const isActive = acc.uid === currentUser.uid;
+    const div = document.createElement('div');
+    div.className = `acc-item ${isActive ? 'active' : ''}`;
+    div.innerHTML = `
+      <div class="acc-item-avatar"><img src="${acc.avatar}"></div>
+      <div class="acc-item-info"><div class="acc-item-name">${acc.nickname}</div><div class="acc-item-username">@${acc.username}</div></div>
+      ${isActive ? '<div class="acc-item-check"><i class="fas fa-check"></i></div>' : ''}
+    `;
+    div.onclick = () => { if(!isActive) switchToAccount(acc.email); else closeAccountSwitcher(); };
+    list.appendChild(div);
+  });
+}
+async function switchToAccount(email){
+  closeAccountSwitcher();
+  const pass = prompt(`Пароль для ${email.split('@')[0]}`);
+  if(!pass) return;
+  try {
+    await auth.signOut();
+    await auth.signInWithEmailAndPassword(email, pass);
+    showToast('Аккаунт сменен');
+    setTimeout(() => location.reload(), 500);
+  } catch(e){ showToast('Ошибка пароля'); location.reload(); }
+}
+function addAccount(){ closeAccountSwitcher(); auth.signOut(); location.reload(); }
+
+async function toggleContact(){
+  if(!currentChatUser || !myProfile) return;
+  let contacts = myProfile.contacts || [];
+  const idx = contacts.indexOf(currentChatUser.uid);
+  if(idx > -1){ contacts.splice(idx, 1); showToast('Удален'); }
+  else { if(currentChatUser.uid === currentUser.uid) return showToast('Нельзя себя'); contacts.push(currentChatUser.uid); showToast('Добавлен'); }
+  await db.ref('users/' + currentUser.uid).update({ contacts });
+}
+async function toggleBlock(){
+  if(!currentChatUser || !myProfile) return;
+  if(currentChatUser.uid === currentUser.uid) return showToast('Нельзя себя');
+  let blocked = myProfile.blocked || [];
+  const idx = blocked.indexOf(currentChatUser.uid);
+  if(idx > -1){ blocked.splice(idx, 1); showToast('Разблокирован'); }
+  else { blocked.push(currentChatUser.uid); showToast('Заблокирован'); }
+  await db.ref('users/' + currentUser.uid).update({ blocked });
+}
+function startCall(video){ showToast(video ? 'Видеозвонок...' : 'Аудиозвонок...'); }
+function toggleTheme(){ document.body.classList.toggle('light'); localStorage.setItem('sg_theme', document.body.classList.contains('light') ? 'light' : 'dark'); }
+if(localStorage.getItem('sg_theme') === 'light') document.body.classList.add('light');
+function clearCache(){ if(!confirm('Очистить кэш?')) return; localStorage.clear(); showToast('Очищено'); setTimeout(() => location.reload(), 1000); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+function showToast(msg){ const t = document.getElementById('toast'); t.innerText = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3000); }
+function logout(){ localStorage.removeItem('sg_accounts'); auth.signOut(); location.reload(); }
+function openMenu(){ document.getElementById('menuSheetModal').classList.add('show'); }
+function closeMenuSheet(){ document.getElementById('menuSheetModal').classList.remove('show'); }
+</script>
+</body>
+</html>
